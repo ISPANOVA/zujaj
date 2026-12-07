@@ -123,7 +123,7 @@ object MatchRepo {
         "Leeds United" to "ليدز", "Burnley" to "بيرنلي", "Sunderland" to "سندرلاند", "Leicester City" to "ليستر سيتي",
         // Spain
         "Real Madrid" to "ريال مدريد", "Barcelona" to "برشلونة", "Atlético Madrid" to "أتلتيكو مدريد", "Sevilla" to "إشبيلية", "Valencia" to "فالنسيا",
-        "Villarreal" to "فياريال", "Real Betis" to "ريال بيتيس", "Real Sociedad" to "ريال سوسيداد", "Athletic Club" to "أتلتيك بيلباو", "Girona" to "جيرونا",
+        "Villarreal" to "فياريال", "Real Betis" to "ريال بيتيس", "Real Sociedad" to "ريال سوسيداد", "Athletic Club" to "أتلتيك بيلباو", "Girona" to "جيرونا", "Celta Vigo" to "سيلتا فيجو", "Osasuna" to "أوساسونا", "Alavés" to "ألافيس", "Getafe" to "خيتافي", "Mallorca" to "مايوركا", "Rayo Vallecano" to "رايو فاييكانو", "Espanyol" to "إسبانيول", "Deportivo" to "ديبورتيفو", "Como" to "كومو",
         // Italy
         "Juventus" to "يوفنتوس", "Internazionale" to "إنتر ميلان", "AC Milan" to "ميلان", "Napoli" to "نابولي", "AS Roma" to "روما", "Lazio" to "لاتسيو",
         "Atalanta" to "أتالانتا", "Fiorentina" to "فيورنتينا",
