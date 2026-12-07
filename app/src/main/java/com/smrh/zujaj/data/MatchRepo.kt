@@ -243,6 +243,7 @@ object MatchRepo {
 
     /** The league's own badge (known once its clubs were loaded). */
     fun leagueLogo(l: League): String = Prefs.getString("lglogo_${l.key}").ifBlank {
+        if (l.src == "espn") runCatching { get("https://site.api.espn.com/apis/site/v2/sports/soccer/${l.slug}/scoreboard")?.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty() }.getOrDefault("").also { if (it.isNotBlank()) Prefs.setString("lglogo_${l.key}", it) } else
         if (l.src == "tsdb") runCatching { get("https://www.thesportsdb.com/api/v1/json/123/lookupleague.php?id=${l.slug}")?.optJSONArray("leagues")?.optJSONObject(0)?.optString("strBadge").orEmpty() }.getOrDefault("").also { if (it.isNotBlank()) Prefs.setString("lglogo_${l.key}", it) } else ""
     }
 
@@ -348,7 +349,7 @@ object MatchRepo {
             if (Prefs.getString("logos_v3") != "1") { File(ctx.filesDir, "logos").listFiles()?.forEach { it.delete() }; Prefs.setString("logos_v3", "1"); mem.evictAll() }
             val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
             teams.forEach { t -> pool.execute { runCatching { logo(ctx, t.badge, fetch = true) } } }
-            leagues.forEach { l -> pool.execute { runCatching { if (leagueLogo(l).isBlank()) teamsOf(l); logo(ctx, leagueLogo(l), fetch = true) } } }
+            leagues.forEach { l -> pool.execute { runCatching { logo(ctx, leagueLogo(l), fetch = true) } } }
             pool.execute { runCatching { if (stale(favourite)) refresh(ctx, favourite) } }
             pool.execute { runCatching { LeagueRepo.standings("esp.1", true); LeagueRepo.scorers("esp.1", true); LeagueRepo.round("esp.1", true); LeagueRepo.prefetchImages(ctx, "esp.1") } }
             pool.shutdown()

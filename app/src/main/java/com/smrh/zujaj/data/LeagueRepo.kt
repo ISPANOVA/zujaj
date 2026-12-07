@@ -86,7 +86,7 @@ object LeagueRepo {
             val out = JSONArray(); val seen = HashSet<String>()
             val fmt = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
             var ahead = 0
-            for (k in -2..8) {
+            for (k in -1..10) {
                 val d = java.time.LocalDate.now().plusDays(k.toLong())
                 val ev = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard?dates=${d.format(fmt)}")?.optJSONArray("events") ?: continue
                 for (i in 0 until ev.length()) { val e = ev.getJSONObject(i); if (seen.add(e.optString("id"))) { out.put(e); if (k >= 0) ahead++ } }
@@ -94,7 +94,12 @@ object LeagueRepo {
             }
             if (out.length() == 0) get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard")?.optJSONArray("events")?.toString() else out.toString()
         } else cachedOnly(key)
-        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).mapNotNull { MatchRepo.parseEspnPublic(a.getJSONObject(it)) }.sortedBy { it.time } }.getOrDefault(emptyList())
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).mapNotNull { MatchRepo.parseEspnPublic(a.getJSONObject(it)) }.sortedBy { it.time }.let { all ->
+            // live and coming matches first; finished ones only fill the space left (latest first)
+            val now = System.currentTimeMillis()
+            val ahead = all.filter { !it.done && (it.live || it.time > now - 3 * 3600_000L) }
+            ahead + all.filter { it.done }.sortedByDescending { it.time }
+        } }.getOrDefault(emptyList())
     }
 
     // ------------------------------------------------------------------------------------------ goals & cards
@@ -133,16 +138,25 @@ object LeagueRepo {
         (0 until a.length()).map { a.getJSONObject(it) }.map { it.optString("ph") to it.optString("fn") }
     }.getOrDefault(emptyList())
 
+    private val tsdbLock = Any()
+    @Volatile private var tsdbAt = 0L
     fun playerPhoto(ctx: Context, url: String, full: String) {
         if (MatchRepo.logo(ctx, url, fetch = true) != null || full.isBlank()) return
         // look at most once a day per player (the free source is rate-limited)
         val last = Prefs.getString("phx_$url").toLongOrNull() ?: 0L
         if (System.currentTimeMillis() - last < 86400_000L) return
-        Prefs.setString("phx_$url", System.currentTimeMillis().toString())
-        val j = get("https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=" + java.net.URLEncoder.encode(full, "UTF-8").replace("+", "%20")) ?: return
-        val pl = j.optJSONArray("player")?.optJSONObject(0) ?: return
+        // the free source allows ~30 calls a minute: one at a time, spaced out; a refused call is retried later
+        val j = synchronized(tsdbLock) {
+            val wait = tsdbAt + 2200 - System.currentTimeMillis(); if (wait > 0) Thread.sleep(wait)
+            tsdbAt = System.currentTimeMillis()
+            get("https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=" + java.net.URLEncoder.encode(full, "UTF-8").replace("+", "%20"))
+        } ?: return
+        val arr = j.optJSONArray("player")
+        val pl = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }.firstOrNull { it.optString("strSport").equals("Soccer", true) }
+        if (pl == null) { Prefs.setString("phx_$url", System.currentTimeMillis().toString()); return }
         val img = listOf("strCutout", "strThumb", "strRender").map { pl.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" } ?: return
         MatchRepo.saveAs(ctx, url, "$img/small")
+        Prefs.setString("phx_$url", System.currentTimeMillis().toString())
     }
 
     /** Background refresh for every sport widget on the screen; true if something changed. */

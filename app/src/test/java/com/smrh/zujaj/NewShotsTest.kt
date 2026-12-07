@@ -41,6 +41,10 @@ class NewShotsTest {
             com.smrh.zujaj.data.MatchRepo.cached(rm)?.let { d -> println("next: ${d.next?.comp} ${d.next?.home?.name}-${d.next?.away?.name}"); d.last.forEach { println("last: ${it.comp} ${it.home.name} ${it.home.score}-${it.away.score} ${it.away.name}") } }
             val ph = com.smrh.zujaj.data.LeagueRepo.scorers("esp.1", false).count { com.smrh.zujaj.data.MatchRepo.logo(ctx, it.photo) != null }
             println("player photos: $ph")
+            com.smrh.zujaj.data.LeagueRepo.scorers("eng.1", true); com.smrh.zujaj.data.LeagueRepo.prefetchImages(ctx, "eng.1")
+            println("eng photos: " + com.smrh.zujaj.data.LeagueRepo.scorers("eng.1", false).count { com.smrh.zujaj.data.MatchRepo.logo(ctx, it.photo) != null } + "/" + com.smrh.zujaj.data.LeagueRepo.scorers("eng.1", false).size)
+            println("league logos: " + com.smrh.zujaj.data.MatchRepo.leagues.map { it.key + "=" + (com.smrh.zujaj.data.MatchRepo.leagueLogo(it).isNotBlank()) })
+            println("round first: " + com.smrh.zujaj.data.LeagueRepo.round("esp.1", false).take(3).map { it.home.name + " " + it.state })
             val ucl = com.smrh.zujaj.data.LeagueRepo.standings("uefa.champions", true)
             println("ucl rows: ${ucl.size} groups: ${ucl.map { it.group }.distinct()}")
             com.smrh.zujaj.data.LeagueRepo.prefetchImages(ctx, "uefa.champions")

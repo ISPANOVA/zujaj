@@ -42,13 +42,14 @@ private fun Badge(url: String, size: androidx.compose.ui.unit.Dp) {
 /** The row of leagues and cups: small badges, one line. */
 @Composable
 private fun LeagueRow(selected: MatchRepo.League, onPick: (MatchRepo.League) -> Unit, only: (MatchRepo.League) -> Boolean = { true }) {
+    val ctx = LocalContext.current
     val accent = LocalAccent.current
     val ar = Prefs.isArabicUi
     var logoVer by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         // league badges, all at once (not one after another)
         withContext(Dispatchers.IO) {
-            kotlinx.coroutines.coroutineScope { MatchRepo.leagues.filter { MatchRepo.leagueLogo(it).isBlank() }.forEach { l -> launch { runCatching { MatchRepo.teamsOf(l) } } } }
+            kotlinx.coroutines.coroutineScope { MatchRepo.leagues.filter { MatchRepo.leagueLogo(it).isBlank() }.forEach { l -> launch { runCatching { MatchRepo.logo(ctx, MatchRepo.leagueLogo(l), fetch = true) } } } }
         }
         logoVer++
     }
