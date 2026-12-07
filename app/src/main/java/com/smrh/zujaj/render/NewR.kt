@@ -403,7 +403,7 @@ object StreakR {
 // ================================================================================================ FOOTBALL
 object MatchR {
     private fun data(r: RenderCtx): MatchRepo.Data {
-        val t = MatchRepo.team(r.cfg.variant)
+        val t = MatchRepo.teamOf(r.cfg)
         if (!r.preview && MatchRepo.stale(t)) MatchRepo.kick(r.context)
         return MatchRepo.data(t)
     }
@@ -527,8 +527,8 @@ object MatchR {
 
     fun form(r: RenderCtx) {
         val d = data(r); val p = r.pad; val t = d.team
-        crest(r, MatchRepo.Side(t.en, "", "", true), sx(r, p + 14 * r.u, r.w - p - 14 * r.u), r.h * 0.26f, 14 * r.u)
-        r.text(if (r.ar) t.ar else t.en, sx(r, p + 34 * r.u, r.w - p - 34 * r.u), r.h * 0.26f, 14 * r.u * r.s1, r.c1, r.sansBold, al(r), maxW = r.w * 0.6f)
+        crest(r, MatchRepo.Side(t.en, t.logo, "", true), sx(r, p + 14 * r.u, r.w - p - 14 * r.u), r.h * 0.26f, 14 * r.u)
+        r.text(t.name(r.ar), sx(r, p + 34 * r.u, r.w - p - 34 * r.u), r.h * 0.26f, 14 * r.u * r.s1, r.c1, r.sansBold, al(r), maxW = r.w * 0.6f)
         val last5 = d.last.filter { it.done }.take(5).reversed()
         val pw = 22 * r.u; val gap = 5 * r.u; val total = last5.size * pw + (last5.size - 1).coerceAtLeast(0) * gap
         var x = (r.w - total) / 2
