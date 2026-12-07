@@ -431,7 +431,9 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                             runCatching { com.smrh.zujaj.data.MatchRepo.refresh(ctx, cur) }.getOrDefault(false) or runCatching {
                                 val lg = cur.league
                                 com.smrh.zujaj.data.LeagueRepo.standings(lg, true); com.smrh.zujaj.data.LeagueRepo.scorers(lg, true); com.smrh.zujaj.data.LeagueRepo.round(lg, true)
-                                com.smrh.zujaj.data.MatchRepo.cached(cur)?.let { d -> (d.last.firstOrNull { it.live } ?: d.last.firstOrNull())?.let { m -> com.smrh.zujaj.data.LeagueRepo.events(lg, m.id, true) } }
+                                val mid = com.smrh.zujaj.data.MatchRepo.cached(cur)?.let { d -> (d.last.firstOrNull { it.live } ?: d.last.firstOrNull())?.id }.orEmpty()
+                                com.smrh.zujaj.data.LeagueRepo.events(lg, mid, true)
+                                com.smrh.zujaj.data.LeagueRepo.prefetchImages(ctx, lg, mid)
                                 true
                             }.getOrDefault(false)
                         }

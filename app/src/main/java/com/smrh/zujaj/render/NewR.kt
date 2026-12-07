@@ -535,7 +535,7 @@ object MatchR {
 
     fun form(r: RenderCtx) {
         val d = data(r); val p = r.pad; val t = d.team
-        crest(r, MatchRepo.Side(t.en, t.logo, "", true), sx(r, p + 14 * r.u, r.w - p - 14 * r.u), r.h * 0.26f, 14 * r.u)
+        crest(r, MatchRepo.Side(t.en, t.badge, "", true), sx(r, p + 14 * r.u, r.w - p - 14 * r.u), r.h * 0.26f, 14 * r.u)
         r.text(t.name(r.ar), sx(r, p + 34 * r.u, r.w - p - 34 * r.u), r.h * 0.26f, 14 * r.u * r.s1, r.c1, r.sansBold, al(r), maxW = r.w * 0.6f)
         val last5 = d.last.filter { it.done }.take(5).reversed()
         val pw = 22 * r.u; val gap = 5 * r.u; val total = last5.size * pw + (last5.size - 1).coerceAtLeast(0) * gap

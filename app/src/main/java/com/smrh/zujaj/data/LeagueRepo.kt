@@ -82,7 +82,17 @@ object LeagueRepo {
     fun round(league: String, fetch: Boolean): List<MatchRepo.Match> {
         val key = "rnd_$league"
         val s = if (fetch && espn(league)) cache(key, 20 * 60_000L) {
-            get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard")?.optJSONArray("events")?.toString()
+            // the round around today: a couple of days back (results) and the coming week (fixtures), day by day
+            val out = JSONArray(); val seen = HashSet<String>()
+            val fmt = java.time.format.DateTimeFormatter.BASIC_ISO_DATE
+            var ahead = 0
+            for (k in -2..8) {
+                val d = java.time.LocalDate.now().plusDays(k.toLong())
+                val ev = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard?dates=${d.format(fmt)}")?.optJSONArray("events") ?: continue
+                for (i in 0 until ev.length()) { val e = ev.getJSONObject(i); if (seen.add(e.optString("id"))) { out.put(e); if (k >= 0) ahead++ } }
+                if (ahead >= 10) break
+            }
+            if (out.length() == 0) get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard")?.optJSONArray("events")?.toString() else out.toString()
         } else cachedOnly(key)
         return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).mapNotNull { MatchRepo.parseEspnPublic(a.getJSONObject(it)) }.sortedBy { it.time } }.getOrDefault(emptyList())
     }
@@ -108,6 +118,13 @@ object LeagueRepo {
         return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Event(it.optString("m"), it.optString("k"), it.optString("p"), it.optString("t"), it.optString("ph")) } }.getOrDefault(emptyList())
     }
 
+    /** Downloads the badges and player photos the sport widgets will draw (kept on the phone). */
+    fun prefetchImages(ctx: Context, league: String, eventId: String = "") {
+        val urls = standings(league, false).map { it.logo } + scorers(league, false).map { it.photo } +
+            round(league, false).flatMap { listOf(it.home.logo, it.away.logo) } + events(league, eventId, false).map { it.photo }
+        urls.filter { it.isNotBlank() }.distinct().forEach { runCatching { MatchRepo.logo(ctx, it, fetch = true) } }
+    }
+
     /** Background refresh for every sport widget on the screen; true if something changed. */
     fun refreshPlaced(ctx: Context): Boolean {
         val cfgs = com.smrh.zujaj.widget.WidgetUpdater.allIds(ctx).mapNotNull { Prefs.widgetConfig(it) }.filter { it.styleId.startsWith("sport_") }
@@ -124,6 +141,8 @@ object LeagueRepo {
                 val m = MatchRepo.cached(t)?.let { d -> d.last.firstOrNull { it.live } ?: d.last.firstOrNull() }
                 if (m != null && m.id.isNotBlank()) any = events(t.league, m.id, true).isNotEmpty() || any
             }
+            val m0 = MatchRepo.cached(t)?.let { d -> d.last.firstOrNull { it.live } ?: d.last.firstOrNull() }
+            prefetchImages(ctx, t.league, m0?.id.orEmpty())
         }
         return any
     }

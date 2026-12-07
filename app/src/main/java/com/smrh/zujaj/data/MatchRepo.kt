@@ -20,6 +20,8 @@ object MatchRepo {
     data class Team(val src: String, val league: String, val id: String, val en: String, val ar: String, val color: Int, val logo: String = "") {
         fun encode() = listOf(src, league, id, en, color.toString(), logo).joinToString("|")
         fun name(ar: Boolean) = if (ar) this.ar.ifBlank { arNames[en] ?: en } else en
+        /** the club badge: given, ESPN's standard address, or the one learnt from its fixtures */
+        val badge: String get() = logo.ifBlank { if (src == "espn") "https://a.espncdn.com/i/teamlogos/soccer/500/$id.png" else Prefs.getString("badge_${src}_$id") }
     }
     data class Side(val name: String, val logo: String, val score: String, val home: Boolean)
     data class Match(val time: Long, val state: String, val clock: String, val comp: String, val home: Side, val away: Side, val id: String = "") {
@@ -125,7 +127,7 @@ object MatchRepo {
     fun sample(t: Team): Data {
         val now = System.currentTimeMillis()
         val opp = when (t.en) { "Al Ahly" -> "Zamalek"; "Real Madrid" -> "Barcelona"; else -> "Real Madrid" }
-        val me = Side(t.en, t.logo, "", true)
+        val me = Side(t.en, t.badge, "", true)
         return Data(t, Match(now + 26 * 3600_000L, "pre", "", "", me, Side(opp, "", "", false)),
             listOf(Match(now - 4 * 86400_000L, "post", "FT", "", me.copy(score = "2"), Side(opp, "", "1", false))), now)
     }
@@ -254,12 +256,14 @@ object MatchRepo {
             (0 until past.length()).mapNotNull { parseEspn(past.getJSONObject(it)) } + (0 until fut.length()).mapNotNull { parseEspn(fut.getJSONObject(it)) }
         }
         if (all.isEmpty()) return false
+        // remember the club's own badge as its fixtures show it
+        if (t.logo.isBlank()) all.flatMap { listOf(it.home, it.away) }.firstOrNull { (it.name.equals(t.en, true) || it.name.contains(t.en, true)) && it.logo.isNotBlank() }?.let { Prefs.setString("badge_${t.src}_${t.id}", it.logo) }
         val now = System.currentTimeMillis()
         val done = all.filter { it.done || it.live }.distinctBy { it.time }.sortedByDescending { it.time }.take(5)
         val next = all.filter { it.state == "pre" && it.time > now - 3 * 3600_000L }.minByOrNull { it.time }
         val d = Data(t, next, done, now)
         Prefs.setString(key(t), toJson(d).toString())
-        (done + listOfNotNull(next)).flatMap { listOf(it.home.logo, it.away.logo) }.plus(t.logo).filter { it.isNotBlank() }.distinct().forEach { logo(ctx, it, fetch = true) }
+        (done + listOfNotNull(next)).flatMap { listOf(it.home.logo, it.away.logo) }.plus(t.badge).filter { it.isNotBlank() }.distinct().forEach { logo(ctx, it, fetch = true) }
         return true
     }
 

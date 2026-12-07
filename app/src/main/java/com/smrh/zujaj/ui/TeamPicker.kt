@@ -55,7 +55,7 @@ fun TeamPicker(current: MatchRepo.Team, onPick: (MatchRepo.Team) -> Unit) {
     // the chosen club, big
     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Z.tint(0.05f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Badge(current.logo, 40.dp)
+        Badge(current.badge, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(current.name(ar), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Z.text)
@@ -94,7 +94,7 @@ fun TeamPicker(current: MatchRepo.Team, onPick: (MatchRepo.Team) -> Unit) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) accent.copy(alpha = 0.16f) else Z.tint(0.03f))
                                 .border(if (on) 1.5.dp else 0.dp, if (on) accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp))
                                 .clickable { onPick(t) }.padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Badge(t.logo, 36.dp)
+                                Badge(t.badge, 36.dp)
                                 Spacer(Modifier.height(6.dp))
                                 Text(t.name(ar), fontSize = 11.sp, lineHeight = 13.sp, color = if (on) Z.text else Z.sub, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }

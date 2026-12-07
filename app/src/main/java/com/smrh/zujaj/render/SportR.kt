@@ -186,7 +186,7 @@ object SportR {
         val d = MatchR.data(r); val t = d.team; val p = r.pad
         val rows = LeagueRepo.standings(t.league, false); val me = rows.firstOrNull { mine(r, it.team) }
         val headH = min(r.h * 0.34f, 64 * r.u)
-        MatchR.crest(r, MatchRepo.Side(t.en, t.logo, "", true), fromStart(r, p + headH * 0.42f), p + headH * 0.48f, headH * 0.38f)
+        MatchR.crest(r, MatchRepo.Side(t.en, t.badge, "", true), fromStart(r, p + headH * 0.42f), p + headH * 0.48f, headH * 0.38f)
         r.text(t.name(r.ar), fromStart(r, p + headH * 0.95f), p + headH * 0.34f, 13 * r.u * r.s1, r.c1, r.sansBold, al(r), maxW = r.w * 0.45f)
         if (me != null) r.text("#${r.n(me.rank)} · ${r.n(me.pts)} ${r.t("pts", "نقطة")}", fromStart(r, p + headH * 0.95f), p + headH * 0.66f, 10 * r.u, r.c2, r.sansBold, al(r))
         // form: last five, oldest first

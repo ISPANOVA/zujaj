@@ -36,6 +36,7 @@ class NewShotsTest {
             println("round: " + com.smrh.zujaj.data.LeagueRepo.round("esp.1", true).size)
             val m = com.smrh.zujaj.data.MatchRepo.cached(rm)?.last?.firstOrNull()
             println("events: " + (m?.let { com.smrh.zujaj.data.LeagueRepo.events("esp.1", it.id, true).size }))
+            com.smrh.zujaj.data.LeagueRepo.prefetchImages(ctx, "esp.1", m?.id.orEmpty())
             println("egy teams: " + com.smrh.zujaj.data.MatchRepo.teamsOf(com.smrh.zujaj.data.MatchRepo.leagues[0]).size)
             println("ucl teams: " + com.smrh.zujaj.data.MatchRepo.teamsOf(com.smrh.zujaj.data.MatchRepo.leagues[6]).size)
         }.onFailure { println("football data: $it") }
