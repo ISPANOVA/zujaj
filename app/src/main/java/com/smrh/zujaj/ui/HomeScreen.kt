@@ -13,6 +13,7 @@ import com.smrh.zujaj.widget.WidgetUpdater
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.offset
@@ -348,6 +349,7 @@ fun catIcon(c: Cat): ImageVector = when (c) {
     Cat.MEDIA -> Icons.Rounded.MusicNote
     Cat.PHOTO -> Icons.Rounded.Photo
     Cat.COUNTERS -> Icons.Rounded.Timer
+    Cat.SPORT -> Icons.Rounded.SportsSoccer
     Cat.APPS -> Icons.Rounded.Apps
     Cat.PEOPLE -> Icons.Rounded.People
     Cat.SEARCH -> Icons.Rounded.Search
