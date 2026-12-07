@@ -345,6 +345,7 @@ object MatchRepo {
     fun warmUp(ctx: Context) {
         if (warmed) return; warmed = true
         Thread {
+            if (Prefs.getString("logos_v3") != "1") { File(ctx.filesDir, "logos").listFiles()?.forEach { it.delete() }; Prefs.setString("logos_v3", "1"); mem.evictAll() }
             val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
             teams.forEach { t -> pool.execute { runCatching { logo(ctx, t.badge, fetch = true) } } }
             leagues.forEach { l -> pool.execute { runCatching { if (leagueLogo(l).isBlank()) teamsOf(l); logo(ctx, leagueLogo(l), fetch = true) } } }
@@ -352,6 +353,30 @@ object MatchRepo {
             pool.execute { runCatching { LeagueRepo.standings("esp.1", true); LeagueRepo.scorers("esp.1", true); LeagueRepo.round("esp.1", true); LeagueRepo.prefetchImages(ctx, "esp.1") } }
             pool.shutdown()
         }.start()
+    }
+
+    /**
+     * A widget drew without a picture it needs (a badge or a player photo): download it in the background
+     * and redraw the football widgets. Each address is tried at most once every 10 minutes.
+     */
+    private val wanted = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val fetcher = java.util.concurrent.Executors.newFixedThreadPool(4)
+    private val redraw = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun want(ctx: Context, url: String, player: String = "") {
+        val now = System.currentTimeMillis()
+        if ((wanted[url] ?: 0L) > now - 10 * 60_000L) return
+        wanted[url] = now
+        val app = ctx.applicationContext
+        fetcher.execute {
+            val ok = runCatching {
+                if ("headshots" in url) { LeagueRepo.playerPhoto(app, url, Prefs.getString("fn_$url").ifBlank { player }); logo(app, url) != null }
+                else logo(app, url, fetch = true) != null
+            }.getOrDefault(false)
+            if (ok && redraw.compareAndSet(false, true)) Thread {
+                Thread.sleep(1500); redraw.set(false)
+                runCatching { com.smrh.zujaj.widget.WidgetUpdater.updateWhere(app) { it.id.startsWith("sport_") || it.id.startsWith("match_") } }
+            }.start()
+        }
     }
 
     private fun logoFile(ctx: Context, url: String) = File(File(ctx.filesDir, "logos").apply { mkdirs() }, url.hashCode().toUInt().toString() + ".png")
@@ -369,7 +394,6 @@ object MatchRepo {
     fun logo(ctx: Context, url: String, fetch: Boolean = false): Bitmap? {
         if (url.isBlank()) return null
         val f = logoFile(ctx, url)
-        if (fetch && f.exists() && "espncdn.com" in url && Prefs.getString("logos_v2") != "1") { File(ctx.filesDir, "logos").listFiles()?.forEach { it.delete() }; Prefs.setString("logos_v2", "1"); mem.evictAll() }
         if (!f.exists() && fetch) runCatching {
             val small = when {
                 "espncdn.com" in url -> "https://a.espncdn.com/combiner/i?img=" + java.net.URLEncoder.encode(URL(url).path, "UTF-8") + "&w=200&h=200"

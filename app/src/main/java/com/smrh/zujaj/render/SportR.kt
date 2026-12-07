@@ -32,6 +32,7 @@ object SportR {
     private fun photo(r: RenderCtx, url: String, cx: Float, cy: Float, rad: Float, fallback: String) {
         r.canvas.drawCircle(cx, cy, rad, r.fillPaint(withAlpha(r.c1, 30)))
         val b = MatchRepo.logo(r.context, url, fetch = false)
+        if (b == null && url.isNotBlank()) MatchRepo.want(r.context, url, fallback)
         if (b != null) {
             r.canvas.save(); r.canvas.clipPath(Path().apply { addCircle(cx, cy, rad, Path.Direction.CW) })
             val sc = (2 * rad) / min(b.width, b.height).toFloat()
@@ -170,14 +171,16 @@ object SportR {
 
     private fun eventRows(r: RenderCtx, list: List<LeagueRepo.Event>, top: Float, bottom: Float) {
         val p = r.pad
-        val n = ((bottom - top) / (26 * r.u)).toInt().coerceIn(1, 10)
-        val rowH = (bottom - top) / n
+        // as many as fit: rows shrink down to ~17 units before any is left out
+        val n = minOf(list.size, ((bottom - top) / (17 * r.u)).toInt()).coerceAtLeast(1)
+        val rowH = (bottom - top) / maxOf(n, ((bottom - top) / (30 * r.u)).toInt().coerceAtLeast(1))
+        val k = (rowH / (26 * r.u)).coerceIn(0.7f, 1.15f)
         list.take(n).forEachIndexed { i, e ->
             val cy = top + rowH * (i + 0.5f)
             line(r, cy - rowH / 2)
-            r.text(r.n(e.minute), fromStart(r, p + 10 * r.u), cy, 9.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
-            photo(r, e.photo, fromStart(r, p + 34 * r.u), cy, rowH * 0.34f, e.player)
-            r.text(e.player, fromStart(r, p + 50 * r.u), cy, 10.5f * r.u * r.s1, r.c1, r.sansBold, al(r), maxW = r.w - p * 2 - 120 * r.u)
+            r.text(r.n(e.minute), fromStart(r, p + 10 * r.u), cy, 9.5f * r.u * k, r.c2, r.sansBold, Paint.Align.CENTER, maxW = 24 * r.u)
+            photo(r, e.photo, fromStart(r, p + 34 * r.u), cy, rowH * 0.36f, e.player)
+            r.text(e.player, fromStart(r, p + 50 * r.u), cy, 10.5f * r.u * r.s1 * k, r.c1, r.sansBold, al(r), maxW = r.w - p * 2 - 120 * r.u)
             r.text(e.team, fromStart(r, r.w - p - 34 * r.u), cy, 9.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
             eventIcon(r, e.kind, fromStart(r, r.w - p - 8 * r.u), cy, 6 * r.u)
         }

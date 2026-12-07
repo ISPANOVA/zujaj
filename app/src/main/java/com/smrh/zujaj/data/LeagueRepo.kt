@@ -62,7 +62,7 @@ object LeagueRepo {
 
     // ------------------------------------------------------------------------------------------ scorers
     fun scorers(league: String, fetch: Boolean): List<Scorer> {
-        val key = "sco_$league"
+        val key = "sco2_$league"
         val s = if (fetch && espn(league)) cache(key, 6 * 3600_000L) {
             val j = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/statistics") ?: return@cache null
             val goals = j.optJSONArray("stats")?.let { st -> (0 until st.length()).map { st.getJSONObject(it) }.firstOrNull { it.optString("name") == "goalsLeaders" } } ?: return@cache null
@@ -133,10 +133,12 @@ object LeagueRepo {
         (0 until a.length()).map { a.getJSONObject(it) }.map { it.optString("ph") to it.optString("fn") }
     }.getOrDefault(emptyList())
 
-    private fun playerPhoto(ctx: Context, url: String, full: String) {
+    fun playerPhoto(ctx: Context, url: String, full: String) {
         if (MatchRepo.logo(ctx, url, fetch = true) != null || full.isBlank()) return
-        if (Prefs.getString("phx_$url") == "1") return // already looked, nothing found
-        Prefs.setString("phx_$url", "1")
+        // look at most once a day per player (the free source is rate-limited)
+        val last = Prefs.getString("phx_$url").toLongOrNull() ?: 0L
+        if (System.currentTimeMillis() - last < 86400_000L) return
+        Prefs.setString("phx_$url", System.currentTimeMillis().toString())
         val j = get("https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=" + java.net.URLEncoder.encode(full, "UTF-8").replace("+", "%20")) ?: return
         val pl = j.optJSONArray("player")?.optJSONObject(0) ?: return
         val img = listOf("strCutout", "strThumb", "strRender").map { pl.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" } ?: return

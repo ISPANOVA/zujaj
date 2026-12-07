@@ -420,6 +420,7 @@ object MatchR {
         // the club's own badge (downloaded once, then kept on the phone), drawn as it is
         val known = if (s.name.isBlank()) null else MatchRepo.teams.firstOrNull { s.name.equals(it.en, true) || s.name.contains(it.en, true) || it.en.contains(s.name, true) }
         val b = MatchRepo.logo(r.context, s.logo) ?: known?.let { MatchRepo.logo(r.context, it.badge) }
+        if (b == null && s.logo.isNotBlank()) MatchRepo.want(r.context, s.logo)
         if (b != null) {
             val k = rad * 1.05f
             val sc = min(2 * k / b.width, 2 * k / b.height)
@@ -579,9 +580,12 @@ object MatchR {
         c.save(); c.clipRect(0f, 0f, r.w / 2, r.h); c.drawRect(0f, 0f, r.w, r.h, Paint().apply { shader = LinearGradient(0f, 0f, r.w / 2, 0f, withAlpha(ca, 120), withAlpha(ca, 0), Shader.TileMode.CLAMP) }); c.restore()
         c.save(); c.clipRect(r.w / 2, 0f, r.w, r.h); c.drawRect(0f, 0f, r.w, r.h, Paint().apply { shader = LinearGradient(r.w, 0f, r.w / 2, 0f, withAlpha(cb, 120), withAlpha(cb, 0), Shader.TileMode.CLAMP) }); c.restore()
         val sa = if (m.done || m.live) r.n(a.score) else "-"; val sb = if (m.done || m.live) r.n(b.score) else "-"
-        r.textTight(sa, r.w * 0.28f, r.h * 0.46f, r.h * 0.42f * r.s1, r.c1, r.sansBold, maxW = r.w * 0.3f)
-        r.textTight(sb, r.w * 0.72f, r.h * 0.46f, r.h * 0.42f * r.s1, r.c1, r.sansBold, maxW = r.w * 0.3f)
-        r.text(":", r.w / 2, r.h * 0.44f, r.h * 0.2f, r.c2, r.sansBold, Paint.Align.CENTER)
+        r.textTight(sa, r.w * 0.28f, r.h * 0.40f, r.h * 0.36f * r.s1, r.c1, r.sansBold, maxW = r.w * 0.3f)
+        r.textTight(sb, r.w * 0.72f, r.h * 0.40f, r.h * 0.36f * r.s1, r.c1, r.sansBold, maxW = r.w * 0.3f)
+        r.text(":", r.w / 2, r.h * 0.38f, r.h * 0.2f, r.c2, r.sansBold, Paint.Align.CENTER)
+        // the two badges, small, above each name
+        val cr = min(r.h * 0.11f, r.w * 0.06f)
+        crest(r, a, r.w * 0.28f, r.h - p - 18 * r.u - cr, cr); crest(r, b, r.w * 0.72f, r.h - p - 18 * r.u - cr, cr)
         r.text(nm(r, a), r.w * 0.28f, r.h - p - 4 * r.u, 10 * r.u * r.s2, r.c1, r.sansBold, Paint.Align.CENTER, maxW = r.w * 0.42f)
         r.text(nm(r, b), r.w * 0.72f, r.h - p - 4 * r.u, 10 * r.u * r.s2, r.c1, r.sansBold, Paint.Align.CENTER, maxW = r.w * 0.42f)
         val (_, small) = center(r, m)
