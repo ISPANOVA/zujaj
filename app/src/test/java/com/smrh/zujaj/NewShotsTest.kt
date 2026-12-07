@@ -26,12 +26,27 @@ class NewShotsTest {
         Prefs.init(ctx); Prefs.isPro = true
         val out = File(System.getProperty("user.dir"), "build/previews").apply { mkdirs() }
         val today = java.time.LocalDate.now().toEpochDay()
+        // real football data (the CI machine is online): Real Madrid, LaLiga — and Al Ahly for the Egyptian source
+        val rm = com.smrh.zujaj.data.MatchRepo.teams[9]
+        runCatching {
+            println("refresh RM: " + com.smrh.zujaj.data.MatchRepo.refresh(ctx, rm))
+            println("refresh Ahly: " + com.smrh.zujaj.data.MatchRepo.refresh(ctx, com.smrh.zujaj.data.MatchRepo.teams[0]))
+            println("table: " + com.smrh.zujaj.data.LeagueRepo.standings("esp.1", true).size)
+            println("scorers: " + com.smrh.zujaj.data.LeagueRepo.scorers("esp.1", true).size)
+            println("round: " + com.smrh.zujaj.data.LeagueRepo.round("esp.1", true).size)
+            val m = com.smrh.zujaj.data.MatchRepo.cached(rm)?.last?.firstOrNull()
+            println("events: " + (m?.let { com.smrh.zujaj.data.LeagueRepo.events("esp.1", it.id, true).size }))
+            println("egy teams: " + com.smrh.zujaj.data.MatchRepo.teamsOf(com.smrh.zujaj.data.MatchRepo.leagues[0]).size)
+            println("ucl teams: " + com.smrh.zujaj.data.MatchRepo.teamsOf(com.smrh.zujaj.data.MatchRepo.leagues[6]).size)
+        }.onFailure { println("football data: $it") }
         for (st in NewCatalog.styles) for (lang in listOf(Lang.AR, Lang.EN)) {
             runCatching {
                 var cfg = st.defaultConfig().copy(language = lang)
                 if (st.id.startsWith("streak_")) cfg = cfg.copy(days = (0L..11L).map { today - it } + (14L..20L).map { today - it })
                 if (st.id.startsWith("couple_")) cfg = cfg.copy(title = if (lang == Lang.AR) "منة & سمير" else "Menna & Samir", targetMillis = System.currentTimeMillis() - 500L * 86400_000L)
                 if (st.id.startsWith("dhikr_")) cfg = cfg.copy(counter = 21)
+                if (st.id.startsWith("sport_") || st.id.startsWith("match_")) cfg = cfg.copy(text = rm.encode())
+                if (st.id == "match_next") cfg = cfg.copy(text = com.smrh.zujaj.data.MatchRepo.teams[0].encode())
                 val b = Renderer.render(ctx, cfg, st.shape.dw, st.shape.dh, false, density = 2f).bitmap
                 FileOutputStream(File(out, "nw_${st.id}_${lang.name.lowercase()}.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }.onFailure { e -> println("nw ${st.id}: $e") }
