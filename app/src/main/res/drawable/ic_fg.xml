@@ -1,19 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Zujaj mark: a Z that reads as the Arabic ز, its dot a cut-glass diamond -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- back pane: gold outline -->
-    <path android:strokeColor="#FFE7B75F" android:strokeWidth="4"
-        android:pathData="M39,31h22a8,8 0,0 1,8 8v22a8,8 0,0 1,-8 8h-22a8,8 0,0 1,-8 -8v-22a8,8 0,0 1,8 -8z" />
-    <!-- front pane: frosted glass -->
-    <path android:pathData="M49,41h22a8,8 0,0 1,8 8v22a8,8 0,0 1,-8 8h-22a8,8 0,0 1,-8 -8v-22a8,8 0,0 1,8 -8z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="41" android:startY="41" android:endX="79" android:endY="79">
-                <item android:offset="0" android:color="#F2FFFFFF" />
-                <item android:offset="1" android:color="#99FFFFFF" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:strokeColor="#40FFFFFF" android:strokeWidth="1"
-        android:pathData="M49,41h22a8,8 0,0 1,8 8v22a8,8 0,0 1,-8 8h-22a8,8 0,0 1,-8 -8v-22a8,8 0,0 1,8 -8z" />
+    <group android:translateX="18.16" android:translateY="20.96" android:scaleX="0.28" android:scaleY="0.28">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="34" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M64,92 H192 L64,200 H192" />
+        <path android:fillColor="#FFE7B75F" android:pathData="M128,10 L154,36 L128,62 L102,36 Z" />
+    </group>
 </vector>
