@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -37,72 +39,89 @@ private fun Badge(url: String, size: androidx.compose.ui.unit.Dp) {
     }
 }
 
-/**
- * Pick ONE club: first the league or cup (with its badge), then the club from a grid of badges.
- * The widget follows that one club; the table, scorers and round come from the same league.
- */
+/** The row of leagues and cups: small badges, one line. */
 @Composable
-fun TeamPicker(current: MatchRepo.Team, onPick: (MatchRepo.Team) -> Unit) {
+private fun LeagueRow(selected: MatchRepo.League, onPick: (MatchRepo.League) -> Unit, only: (MatchRepo.League) -> Boolean = { true }) {
     val accent = LocalAccent.current
     val ar = Prefs.isArabicUi
-    var lg by remember { mutableStateOf(MatchRepo.leagues.firstOrNull { it.slug == current.league } ?: MatchRepo.leagues[0]) }
-    // league badges: known after a league's clubs were loaded once; load them all quietly
     var logoVer by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { MatchRepo.leagues.forEach { l -> if (MatchRepo.leagueLogo(l).isBlank()) runCatching { MatchRepo.teamsOf(l) } } }
+        // league badges, all at once (not one after another)
+        withContext(Dispatchers.IO) {
+            kotlinx.coroutines.coroutineScope { MatchRepo.leagues.filter { MatchRepo.leagueLogo(it).isBlank() }.forEach { l -> launch { runCatching { MatchRepo.teamsOf(l) } } } }
+        }
         logoVer++
     }
-    // the chosen club, big
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Z.tint(0.05f)).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Badge(current.badge, 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(current.name(ar), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Z.text)
-            val l = MatchRepo.leagues.firstOrNull { it.slug == current.league }
-            if (l != null) Text(if (ar) l.ar else l.en, fontSize = 12.sp, color = Z.sub)
-        }
-        Text(tr("Your team", "فريقك"), fontSize = 12.sp, color = accent, fontWeight = FontWeight.SemiBold)
-    }
-    // leagues
-    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(MatchRepo.leagues.size) { i ->
-            val l = MatchRepo.leagues[i]; val on = l == lg
+    val list = MatchRepo.leagues.filter(only)
+    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(list.size) { i ->
+            val l = list[i]; val on = l == selected
             val logo = remember(logoVer, l) { MatchRepo.leagueLogo(l) }
-            Column(Modifier.width(84.dp).clip(RoundedCornerShape(16.dp)).background(if (on) accent.copy(alpha = 0.16f) else Z.tint(0.04f))
-                .border(if (on) 1.5.dp else 1.dp, if (on) accent else Z.line, RoundedCornerShape(16.dp)).clickable { lg = l }.padding(vertical = 10.dp, horizontal = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                if (logo.isNotBlank()) Badge(logo, 34.dp) else Box(Modifier.size(34.dp))
-                Spacer(Modifier.height(6.dp))
-                Text(if (ar) l.ar else l.en, fontSize = 11.sp, lineHeight = 13.sp, color = if (on) Z.text else Z.sub, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+            Row(Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(if (on) accent.copy(alpha = 0.18f) else Z.tint(0.05f))
+                .border(1.dp, if (on) accent else Color.Transparent, RoundedCornerShape(50)).clickable { onPick(l) }.padding(start = 5.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (logo.isNotBlank()) Badge(logo, 24.dp) else Box(Modifier.size(24.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (ar) l.ar else l.en, fontSize = 12.sp, color = if (on) Z.text else Z.sub, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }
-    // clubs
-    val list by produceState<List<MatchRepo.Team>?>(null, lg) { value = null; value = withContext(Dispatchers.IO) { MatchRepo.teamsOf(lg) } }
+}
+
+/** One line of club badges for a league (swipe sideways); the picked one is ringed. */
+@Composable
+private fun ClubRow(lg: MatchRepo.League, current: MatchRepo.Team?, onPick: (MatchRepo.Team) -> Unit) {
+    val accent = LocalAccent.current
+    val ar = Prefs.isArabicUi
+    val list by produceState<List<MatchRepo.Team>?>(MatchRepo.teams.filter { it.league == lg.slug }.ifEmpty { null }, lg) {
+        value = withContext(Dispatchers.IO) { MatchRepo.teamsOf(lg) }
+    }
     val ts = list
     when {
-        ts == null -> Text(tr("Loading the clubs…", "بنحمّل الفرق…"), color = Z.sub, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-        ts.isEmpty() -> Text(tr("Couldn't load the clubs — check your connection", "معرفناش نحمّل الفرق — اتأكد من النت"), color = Z.sub, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+        ts == null -> Text(tr("Loading the clubs…", "بنحمّل الفرق…"), color = Z.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+        ts.isEmpty() -> Text(tr("Couldn't load the clubs — check your connection", "معرفناش نحمّل الفرق — اتأكد من النت"), color = Z.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
         else -> {
-            // a 4-column grid of badges
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ts.chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { t ->
-                            val on = t.src == current.src && t.id == current.id
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) accent.copy(alpha = 0.16f) else Z.tint(0.03f))
-                                .border(if (on) 1.5.dp else 0.dp, if (on) accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp))
-                                .clickable { onPick(t) }.padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Badge(t.badge, 36.dp)
-                                Spacer(Modifier.height(6.dp))
-                                Text(t.name(ar), fontSize = 11.sp, lineHeight = 13.sp, color = if (on) Z.text else Z.sub, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            val state = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(ts, current?.id) { val i = ts.indexOfFirst { it.id == current?.id }; if (i > 2) state.scrollToItem(i - 2) }
+            LazyRow(state = state, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(ts.size) { i ->
+                    val t = ts[i]; val on = current != null && t.src == current.src && t.id == current.id
+                    Column(Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).background(if (on) accent.copy(alpha = 0.18f) else Color.Transparent)
+                        .border(if (on) 1.5.dp else 0.dp, if (on) accent else Color.Transparent, RoundedCornerShape(12.dp))
+                        .clickable { onPick(t) }.padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Badge(t.badge, 32.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(t.name(ar), fontSize = 10.sp, lineHeight = 12.sp, color = if (on) Z.text else Z.sub, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Pick ONE club: a line of leagues, then a line of club badges. Small, so the preview stays in view.
+ */
+@Composable
+fun TeamPicker(current: MatchRepo.Team, onPick: (MatchRepo.Team) -> Unit) {
+    var lg by remember { mutableStateOf(MatchRepo.leagues.firstOrNull { it.slug == current.league } ?: MatchRepo.leagues[0]) }
+    Spacer(Modifier.height(8.dp))
+    LeagueRow(lg, { lg = it })
+    ClubRow(lg, current, onPick)
+}
+
+/**
+ * League widgets (table, scorers, round) follow a league, not a club. For cups in groups the user can
+ * also pick a club, to see its group; its row is highlighted.
+ */
+@Composable
+fun LeaguePicker(league: String, highlight: MatchRepo.Team?, onLeague: (String) -> Unit, onClub: (MatchRepo.Team) -> Unit) {
+    val lg = MatchRepo.leagues.firstOrNull { it.slug == league } ?: MatchRepo.leagues[2]
+    Spacer(Modifier.height(8.dp))
+    LeagueRow(lg, { onLeague(it.slug) }, only = { it.src == "espn" })
+    if (lg.slug in MatchRepo.cups) {
+        Text(tr("Your club in ${lg.en} — to show its group", "فريقك في ${lg.ar} — عشان تظهر مجموعته"), color = Z.sub, fontSize = 12.sp,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+        ClubRow(lg, highlight?.takeIf { it.league == lg.slug }, onClub)
     }
 }

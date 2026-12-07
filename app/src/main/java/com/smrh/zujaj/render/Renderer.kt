@@ -26,7 +26,7 @@ class RenderResult(val bitmap: Bitmap, val lives: List<Live>, val hits: List<Hit
 
 object Renderer {
     /** Max bitmap side in px pushed to the launcher (keeps RemoteViews memory small). */
-    private const val MAX_SIDE = 1000
+    private const val MAX_SIDE = 1600
 
     /**
      * Renders a widget at [wDp] x [hDp].

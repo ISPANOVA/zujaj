@@ -410,13 +410,16 @@ object StreakR {
 object MatchR {
     fun data(r: RenderCtx): MatchRepo.Data {
         val t = MatchRepo.teamOf(r.cfg)
+        // the gallery (no team picked yet): Barcelona with Real Madrid beside it
+        if (r.preview && r.cfg.text.isBlank()) return MatchRepo.sample(MatchRepo.favourite)
         if (!r.preview && MatchRepo.stale(t)) MatchRepo.kick(r.context)
         return MatchRepo.data(t)
     }
 
     fun crest(r: RenderCtx, s: MatchRepo.Side, cx: Float, cy: Float, rad: Float) {
         // the club's own badge (downloaded once, then kept on the phone), drawn as it is
-        val b = MatchRepo.logo(r.context, s.logo)
+        val known = if (s.name.isBlank()) null else MatchRepo.teams.firstOrNull { s.name.equals(it.en, true) || s.name.contains(it.en, true) || it.en.contains(s.name, true) }
+        val b = MatchRepo.logo(r.context, s.logo) ?: known?.let { MatchRepo.logo(r.context, it.badge) }
         if (b != null) {
             val k = rad * 1.05f
             val sc = min(2 * k / b.width, 2 * k / b.height)
@@ -462,7 +465,7 @@ object MatchR {
         r.textTight(big, r.w / 2, cy, r.h * 0.22f * r.s1, r.c1, r.sansBold, maxW = r.w * 0.34f)
         if (m.live) liveDot(r, r.w / 2 - r.measure(small, 9 * r.u, r.sansBold) / 2 - 6 * r.u, cy + r.h * 0.2f)
         r.text(small, r.w / 2, cy + r.h * 0.2f, 9 * r.u * r.s2, if (m.live) 0xFFFF3B30.toInt() else r.accent, r.sansBold, Paint.Align.CENTER, maxW = r.w * 0.34f)
-        if (m.comp.isNotBlank()) r.text(m.comp, r.w / 2, p + 6 * r.u, 8.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
+        if (m.comp.isNotBlank()) r.text(MatchRepo.compLabel(m.comp, r.ar), r.w / 2, p + 6 * r.u, 8.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
     }
 
     fun small(r: RenderCtx) {

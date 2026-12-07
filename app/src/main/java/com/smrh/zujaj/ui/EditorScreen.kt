@@ -309,6 +309,13 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
             // phones: preview above the controls · tablets/foldables open: preview beside them
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val wide = maxWidth >= 760.dp
+                // tall widgets must not fill the phone: the preview takes at most ~40% of the height, so the settings stay reachable
+                val previewFrac = if (wide) 1f else {
+                    val aspect = style.shape.dw / style.shape.dh
+                    val side = when (style.shape) { Shape.SMALL -> 168.dp; Shape.TALL -> 220.dp; else -> 44.dp }
+                    val avail = (maxWidth - 32.dp - side).value
+                    ((maxHeight.value * 0.4f - 72f) * aspect / avail).coerceIn(0.45f, 1f)
+                }
                 @Composable
                 fun PreviewPane() {
             // ---------------------------------------------------------------- preview
@@ -318,7 +325,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                     .padding(top = 26.dp, bottom = 46.dp, start = when (style.shape) { Shape.SMALL -> 84.dp; Shape.TALL -> 110.dp; else -> 22.dp }, end = when (style.shape) { Shape.SMALL -> 84.dp; Shape.TALL -> 110.dp; else -> 22.dp }),
                 contentAlignment = Alignment.Center,
             ) {
-                WidgetPreview(if (showOriginal) original else cfg, Modifier.fillMaxWidth()
+                WidgetPreview(if (showOriginal) original else cfg, Modifier.fillMaxWidth(previewFrac)
                     .pointerInput(Unit) { detectTapGestures(onLongPress = { }, onPress = {
                         val t = kotlinx.coroutines.withTimeoutOrNull(350) { tryAwaitRelease() }
                         if (t == null) { showOriginal = true; Haptics.tick(ctx); tryAwaitRelease(); showOriginal = false }
@@ -422,17 +429,24 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                         if (cfg.cities.isNotEmpty()) { Divider(); RowBase(tr("Clear cities", "مسح المدن"), onClick = { cfg = cfg.copy(cities = emptyList()) }) {} }
                     }
                 }
-                if (Feat.TEAM in f) Section(tr("Your team", "فريقك")) {
+                if (Feat.TEAM in f) Section(if (style.id in com.smrh.zujaj.data.MatchRepo.leagueStyles) tr("League", "الدوري") else tr("Your team", "فريقك")) {
                     val cur = com.smrh.zujaj.data.MatchRepo.teamOf(cfg)
-                    TeamPicker(cur) { t -> cfg = cfg.copy(text = t.encode()) }
+                    val lgSel = com.smrh.zujaj.data.MatchRepo.leagueOf(cfg)
+                    val hi = com.smrh.zujaj.data.MatchRepo.highlightOf(cfg)
+                    if (style.id in com.smrh.zujaj.data.MatchRepo.leagueStyles)
+                        LeaguePicker(lgSel, hi, { cfg = cfg.copy(text = com.smrh.zujaj.data.MatchRepo.encodeLeague(it)) }, { t -> cfg = cfg.copy(text = com.smrh.zujaj.data.MatchRepo.encodeLeague(lgSel, t)) })
+                    else TeamPicker(cur) { t -> cfg = cfg.copy(text = t.encode()) }
                     // the picked club's real fixtures, table and scorers, so the preview shows them
-                    LaunchedEffect(cur.src + cur.id) {
+                    LaunchedEffect(cur.src + cur.id + lgSel) {
                         val ok = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { com.smrh.zujaj.data.MatchRepo.refresh(ctx, cur) }.getOrDefault(false) or runCatching {
-                                val lg = cur.league
+                            val league = style.id in com.smrh.zujaj.data.MatchRepo.leagueStyles
+                            val a = !league && runCatching { com.smrh.zujaj.data.MatchRepo.refresh(ctx, cur) }.getOrDefault(false)
+                            a or runCatching {
+                                val lg = lgSel
                                 com.smrh.zujaj.data.LeagueRepo.standings(lg, true); com.smrh.zujaj.data.LeagueRepo.scorers(lg, true); com.smrh.zujaj.data.LeagueRepo.round(lg, true)
-                                val mid = com.smrh.zujaj.data.MatchRepo.cached(cur)?.let { d -> (d.last.firstOrNull { it.live } ?: d.last.firstOrNull())?.id }.orEmpty()
-                                com.smrh.zujaj.data.LeagueRepo.events(lg, mid, true)
+                                val m = com.smrh.zujaj.data.MatchRepo.cached(cur)?.let { d -> d.last.firstOrNull { it.live } ?: d.last.firstOrNull() }
+                                val mid = m?.id.orEmpty()
+                                if (m != null) com.smrh.zujaj.data.LeagueRepo.events(com.smrh.zujaj.data.MatchRepo.slugOf(m.comp, cur.league), mid, true)
                                 com.smrh.zujaj.data.LeagueRepo.prefetchImages(ctx, lg, mid)
                                 true
                             }.getOrDefault(false)

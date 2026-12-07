@@ -12,7 +12,8 @@ import kotlin.math.min
  */
 object SportR {
     private fun team(r: RenderCtx) = MatchRepo.teamOf(r.cfg)
-    private fun league(r: RenderCtx) = team(r).league
+    private fun league(r: RenderCtx) = MatchRepo.leagueOf(r.cfg)
+    private fun hi(r: RenderCtx) = MatchRepo.highlightOf(r.cfg)
     private fun live(r: RenderCtx) = !r.preview
     private fun kick(r: RenderCtx) { if (!r.preview) LeagueRepo.kick(r.context) }
     private fun leagueName(r: RenderCtx): String {
@@ -25,7 +26,7 @@ object SportR {
     /** x measured from the start side (left in English, right in Arabic) */
     private fun fromStart(r: RenderCtx, d: Float) = if (r.ar) r.w - d else d
     private fun line(r: RenderCtx, y: Float) = r.canvas.drawRect(r.pad, y, r.w - r.pad, y + 0.8f * r.u, r.fillPaint(withAlpha(r.c1, 26)))
-    private fun mine(r: RenderCtx, name: String) = name.equals(team(r).en, true) || name.contains(team(r).en, true) || team(r).en.contains(name, true)
+    private fun mine(r: RenderCtx, name: String): Boolean { val t = hi(r) ?: return false; return name.equals(t.en, true) || name.contains(t.en, true) || t.en.contains(name, true) }
     private fun empty(r: RenderCtx, en: String, ar: String) { r.text(r.t(en, ar), r.w / 2, r.h / 2, 10.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER, maxW = r.w - 2 * r.pad) }
 
     private fun photo(r: RenderCtx, url: String, cx: Float, cy: Float, rad: Float, fallback: String) {
@@ -48,8 +49,13 @@ object SportR {
     // ============================================================================================ table
     fun table(r: RenderCtx) {
         kick(r)
-        val rows = LeagueRepo.standings(league(r), false)
-        if (rows.isEmpty()) return empty(r, "The table shows after the first update", "الجدول هيظهر بعد أول تحديث")
+        val all = LeagueRepo.standings(league(r), false)
+        if (all.isEmpty()) return empty(r, "The table shows after the first update", "الجدول هيظهر بعد أول تحديث")
+        // cups in groups: the group of the picked club; one table (league phase / knockouts): the whole of it
+        val groups = all.groupBy { it.group }
+        val gp = if (groups.size > 1) (all.firstOrNull { mine(r, it.team) }?.group ?: groups.keys.first()) else ""
+        val rows = if (groups.size > 1) groups[gp].orEmpty() else all
+        val cup = league(r) in MatchRepo.cups
         val p = r.pad
         val headH = 22 * r.u
         val n = ((r.h - 2 * p - headH) / (24 * r.u)).toInt().coerceIn(3, 12)
@@ -58,14 +64,21 @@ object SportR {
         val start = if (myIdx >= n) (myIdx - n / 2).coerceIn(0, rows.size - n) else 0
         val shown = rows.drop(start).take(n)
         val cP = fromStart(r, r.w - p - 92 * r.u); val cG = fromStart(r, r.w - p - 58 * r.u); val cS = fromStart(r, r.w - p - 20 * r.u)
-        header(r, leagueName(r).ifBlank { r.t("Standings", "الترتيب") }, listOf(r.t("P", "لعب"), r.t("GD", "فارق"), r.t("PTS", "نقاط")), listOf(cP, cG, cS), p + 9 * r.u)
+        header(r, leagueName(r).ifBlank { r.t("Standings", "الترتيب") } + if (gp.isNotBlank()) " · " + gp.replace("Group", r.t("Group", "مجموعة")) else "", listOf(r.t("P", "لعب"), r.t("GD", "فارق"), r.t("PTS", "نقاط")), listOf(cP, cG, cS), p + 9 * r.u)
         val rowH = (r.h - 2 * p - headH) / n
         shown.forEachIndexed { i, row ->
             val cy = p + headH + rowH * (i + 0.5f)
             if (i > 0) line(r, cy - rowH / 2)
             val me = mine(r, row.team)
-            if (me) r.canvas.drawRoundRect(RectF(p - 4 * r.u, cy - rowH / 2 + 1, r.w - p + 4 * r.u, cy + rowH / 2 - 1), 8 * r.u, 8 * r.u, r.fillPaint(withAlpha(r.accent, 40)))
-            val zone = when { row.rank <= 4 -> 0xFF34C759.toInt(); row.rank <= 6 -> 0xFF3FA9F5.toInt(); row.rank > rows.size - 3 -> 0xFFE5484D.toInt(); else -> 0 }
+            if (me) {
+                val rr = RectF(p - 4 * r.u, cy - rowH / 2 + 1, r.w - p + 4 * r.u, cy + rowH / 2 - 1)
+                r.canvas.drawRoundRect(rr, 8 * r.u, 8 * r.u, r.fillPaint(withAlpha(r.accent, 56)))
+                r.canvas.drawRoundRect(rr, 8 * r.u, 8 * r.u, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f * r.u; color = withAlpha(r.accent, 170) })
+            }
+            val zone = when {
+                cup && groups.size > 1 -> if (row.rank <= 2) 0xFF34C759.toInt() else if (row.rank == 3) 0xFF3FA9F5.toInt() else 0
+                cup -> if (row.rank <= 8) 0xFF34C759.toInt() else if (row.rank <= 24) 0xFF3FA9F5.toInt() else 0xFFE5484D.toInt()
+                row.rank <= 4 -> 0xFF34C759.toInt(); row.rank <= 6 -> 0xFF3FA9F5.toInt(); row.rank > rows.size - 3 -> 0xFFE5484D.toInt(); else -> 0 }
             if (zone != 0) r.canvas.drawRoundRect(RectF(fromStart(r, p) - 1.5f * r.u, cy - rowH * 0.3f, fromStart(r, p) + 1.5f * r.u, cy + rowH * 0.3f), 2 * r.u, 2 * r.u, r.fillPaint(zone))
             r.text(r.n(row.rank), fromStart(r, p + 12 * r.u), cy, 10 * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
             MatchR.crest(r, MatchRepo.Side(row.team, row.logo, "", true), fromStart(r, p + 32 * r.u), cy, rowH * 0.32f)
@@ -173,7 +186,7 @@ object SportR {
     fun events(r: RenderCtx) {
         kick(r)
         val m = lastOrLive(r) ?: return empty(r, "No match yet", "مفيش ماتش لسه")
-        val list = LeagueRepo.events(league(r), m.id, false)
+        val list = LeagueRepo.events(MatchRepo.slugOf(m.comp, team(r).league), m.id, false)
         val p = r.pad
         scoreLine(r, m, p + 12 * r.u)
         if (list.isEmpty()) { r.text(r.t("Goals and cards show here", "الأهداف والكروت هتظهر هنا"), r.w / 2, r.h * 0.62f, 9.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER); return }
@@ -258,9 +271,49 @@ object SportR {
                 r.text(r.n(row.pts), fromStart(r, r.w - p - 12 * r.u), cy2, 10.5f * r.u, r.c1, r.sansBold, Paint.Align.CENTER)
             }
         } else {
-            val ev = LeagueRepo.events(league(r), m.id, false)
+            val ev = LeagueRepo.events(MatchRepo.slugOf(m.comp, team(r).league), m.id, false)
             if (ev.isNotEmpty()) eventRows(r, ev, top, r.h - p)
             else r.text(r.t("The table shows after the first update", "الجدول هيظهر بعد أول تحديث"), r.w / 2, (top + r.h) / 2, 9.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
+        }
+    }
+
+    // ============================================================================================ my matches
+    /** The next match and the last two, in any competition (league, cup, Europe), each with its competition. */
+    fun fixtures(r: RenderCtx) {
+        kick(r)
+        val d = MatchR.data(r); val t = d.team; val p = r.pad
+        val list = listOfNotNull(d.next?.let { it to true }) + d.last.filter { it.done || it.live }.take(2).map { it to false }
+        if (list.isEmpty()) return empty(r, "No matches yet", "مفيش ماتشات لسه")
+        val headH = 20 * r.u
+        MatchR.crest(r, MatchRepo.Side(t.en, t.badge, "", true), fromStart(r, p + 8 * r.u), p + 8 * r.u, 8 * r.u)
+        r.text(t.name(r.ar), fromStart(r, p + 22 * r.u), p + 8 * r.u, 11 * r.u * r.s2, r.c1, r.sansBold, al(r), maxW = r.w * 0.6f)
+        val rowH = (r.h - p - headH - p) / list.size
+        list.forEachIndexed { i, (m, isNext) ->
+            val top = p + headH + rowH * i; val cy = top + rowH * 0.5f
+            val card = RectF(p - 3 * r.u, top + 2 * r.u, r.w - p + 3 * r.u, top + rowH - 2 * r.u)
+            r.canvas.drawRoundRect(card, 10 * r.u, 10 * r.u, r.fillPaint(withAlpha(if (isNext) r.accent else r.c1, if (isNext) 34 else 14)))
+            val home = mine(r, m.home.name) || m.home.name.contains(t.en, true); val opp = if (home) m.away else m.home
+            val rad = min(rowH * 0.27f, 13 * r.u)
+            MatchR.crest(r, opp, fromStart(r, p + 6 * r.u + rad), cy, rad)
+            val nx = fromStart(r, p + 14 * r.u + rad * 2)
+            val comp = MatchRepo.compLabel(m.comp, r.ar)
+            val label = (if (isNext) r.t("Next", "الجاي") else r.t("Result", "نتيجة")) + (if (comp.isNotBlank()) " · $comp" else "")
+            r.text(MatchRepo.name(opp.name, r.ar), nx, cy - 5 * r.u, 11 * r.u * r.s1, r.c1, r.sansBold, al(r), maxW = r.w * 0.44f)
+            r.text(label + " · " + (if (home) r.t("Home", "أرض") else r.t("Away", "خارج")), nx, cy + 8 * r.u, 8.5f * r.u, if (isNext) r.accent else r.c2, r.sansBold, al(r), maxW = r.w * 0.5f)
+            if (isNext && !m.live) {
+                val k = MatchR.kickoff(r, m)
+                r.text(k.substringAfter(" · "), fromStart(r, r.w - p - 2 * r.u), cy - 5 * r.u, 12 * r.u, r.c1, r.sansBold, ral(r))
+                r.text(k.substringBefore(" · "), fromStart(r, r.w - p - 2 * r.u), cy + 8 * r.u, 8.5f * r.u, r.c2, r.sansBold, ral(r))
+            } else {
+                val my = if (home) m.home else m.away
+                val res = (my.score.toIntOrNull() ?: 0) - (opp.score.toIntOrNull() ?: 0)
+                val (ch, col) = when { m.live -> r.t("LIVE", "مباشر") to 0xFFFF3B30.toInt(); res > 0 -> r.t("W", "ف") to 0xFF34C759.toInt(); res < 0 -> r.t("L", "خ") to 0xFFE5484D.toInt(); else -> r.t("D", "ت") to 0xFFD6A419.toInt() }
+                val bw = if (m.live) 30 * r.u else 20 * r.u
+                val bx = fromStart(r, r.w - p - 2 * r.u - bw / 2)
+                r.canvas.drawRoundRect(RectF(bx - bw / 2, cy - 9 * r.u, bx + bw / 2, cy + 9 * r.u), 6 * r.u, 6 * r.u, r.fillPaint(col))
+                r.text(ch, bx, cy, (if (m.live) 8.5f else 10.5f) * r.u, Color.WHITE, r.sansBold, Paint.Align.CENTER)
+                r.text("${r.n(my.score)} - ${r.n(opp.score)}", fromStart(r, r.w - p - bw - 30 * r.u), cy, 13 * r.u, r.c1, r.sansBold, Paint.Align.CENTER)
+            }
         }
     }
 }

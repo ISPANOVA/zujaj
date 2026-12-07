@@ -83,6 +83,27 @@ object MatchRepo {
     }
     fun team(i: Int) = teams[i.coerceIn(0, teams.size - 1)]
 
+    /** Cups whose table is split in groups: there the user also picks a club, to see its group. */
+    val leagueStyles = setOf("sport_table", "sport_table_w", "sport_scorers", "sport_scorers_w", "sport_round")
+    val cups = setOf("uefa.champions", "uefa.europa", "caf.champions", "caf.confed")
+    /** Widgets about a whole league (table, scorers, round): they follow a league, kept as "lg|slug[|team]". */
+    fun leagueOf(cfg: WidgetConfig): String {
+        val p = cfg.text.split("|")
+        if (p.size >= 2 && p[0] == "lg") return p[1]
+        return teamOf(cfg).league
+    }
+    /** The club highlighted in a league widget: the one picked for a cup, else the favourite when it plays there. */
+    fun highlightOf(cfg: WidgetConfig): Team? {
+        val lg = leagueOf(cfg)
+        val p = cfg.text.split("|")
+        if (p.size >= 2 && p[0] == "lg") {
+            if (p.size >= 7) return Team(p[2], lg, p[3], p[4], "", p[5].toIntOrNull() ?: 0, p[6])
+            return teams.firstOrNull { it.league == lg && it.en == favourite.en } ?: teams.firstOrNull { it.league == lg && it == teamOf(cfg) }
+        }
+        return teamOf(cfg)
+    }
+    fun encodeLeague(slug: String, t: Team? = null) = if (t == null) "lg|$slug" else "lg|$slug|${t.src}|${t.id}|${t.en}|${t.color}|${t.logo}"
+
     /** Arabic names for clubs (the rest keep their English name). */
     val arNames: Map<String, String> = mapOf(
         // Egypt
@@ -126,10 +147,50 @@ object MatchRepo {
     /** Sample shown in previews / before the first fetch. */
     fun sample(t: Team): Data {
         val now = System.currentTimeMillis()
-        val opp = when (t.en) { "Al Ahly" -> "Zamalek"; "Real Madrid" -> "Barcelona"; else -> "Real Madrid" }
+        fun pre(en: String) = teams.firstOrNull { it.en == en }
+        val oppT = when (t.en) { "Al Ahly" -> pre("Zamalek"); "Real Madrid" -> pre("Barcelona"); else -> pre("Real Madrid") }!!
         val me = Side(t.en, t.badge, "", true)
-        return Data(t, Match(now + 26 * 3600_000L, "pre", "", "", me, Side(opp, "", "", false)),
-            listOf(Match(now - 4 * 86400_000L, "post", "FT", "", me.copy(score = "2"), Side(opp, "", "1", false))), now)
+        val opp = Side(oppT.en, oppT.badge, "", false)
+        val o2 = pre(if (t.en == "Atlético Madrid") "Bayern Munich" else "Atlético Madrid")!!; val o3 = pre(if (t.en == "Bayern Munich") "Liverpool" else "Bayern Munich")!!
+        return Data(t, Match(now + 26 * 3600_000L, "pre", "", "LaLiga", me, opp),
+            listOf(Match(now - 4 * 86400_000L, "post", "FT", "Champions League", me.copy(score = "3"), Side(o3.en, o3.badge, "1", false)),
+                Match(now - 8 * 86400_000L, "post", "FT", "LaLiga", Side(o2.en, o2.badge, "1", true), me.copy(score = "1", home = false))), now)
+    }
+    /** Ready-made "Barcelona vs Real Madrid" look shown in the gallery before a team is picked. */
+    val favourite get() = teams[10]
+
+    /** Competitions a club plays besides its league: the domestic cups and Europe. */
+    private fun compsFor(league: String): List<String> = listOf(league) + when (league) {
+        "esp.1" -> listOf("esp.copa_del_rey", "esp.super_cup")
+        "eng.1" -> listOf("eng.fa", "eng.league_cup")
+        "ita.1" -> listOf("ita.coppa_italia", "ita.super_cup")
+        "ger.1" -> listOf("ger.dfb_pokal")
+        "fra.1" -> listOf("fra.coupe_de_france")
+        "por.1" -> listOf("por.taca.portugal")
+        "ned.1" -> listOf("ned.cup")
+        "tur.1" -> listOf("tur.cup")
+        "ksa.1" -> listOf("ksa.kings.cup", "afc.champions")
+        else -> emptyList()
+    } + (if (league.startsWith("caf.") || league == "ksa.1") emptyList() else listOf("uefa.champions", "uefa.europa", "uefa.europa.conf")) +
+        (if (league.startsWith("caf.")) listOf("caf.champions", "caf.confed") else emptyList()) + listOf("fifa.cwc")
+
+    /** Competition names for the slugs above (Arabic and English). */
+    val comps: Map<String, Pair<String, String>> = mapOf(
+        "esp.1" to ("LaLiga" to "الدوري الإسباني"), "eng.1" to ("Premier League" to "الدوري الإنجليزي"), "ita.1" to ("Serie A" to "الدوري الإيطالي"),
+        "ger.1" to ("Bundesliga" to "الدوري الألماني"), "fra.1" to ("Ligue 1" to "الدوري الفرنسي"), "por.1" to ("Liga Portugal" to "الدوري البرتغالي"),
+        "ned.1" to ("Eredivisie" to "الدوري الهولندي"), "tur.1" to ("Süper Lig" to "الدوري التركي"), "ksa.1" to ("Saudi League" to "الدوري السعودي"),
+        "esp.copa_del_rey" to ("Copa del Rey" to "كأس الملك"), "esp.super_cup" to ("Supercopa" to "السوبر الإسباني"), "eng.fa" to ("FA Cup" to "كأس الاتحاد"),
+        "eng.league_cup" to ("Carabao Cup" to "كأس الرابطة"), "ita.coppa_italia" to ("Coppa Italia" to "كأس إيطاليا"), "ita.super_cup" to ("Supercoppa" to "السوبر الإيطالي"),
+        "ger.dfb_pokal" to ("DFB-Pokal" to "كأس ألمانيا"), "fra.coupe_de_france" to ("Coupe de France" to "كأس فرنسا"), "por.taca.portugal" to ("Taça de Portugal" to "كأس البرتغال"),
+        "ned.cup" to ("KNVB Cup" to "كأس هولندا"), "tur.cup" to ("Turkish Cup" to "كأس تركيا"), "ksa.kings.cup" to ("King's Cup" to "كأس الملك"),
+        "afc.champions" to ("AFC Champions" to "أبطال آسيا"), "uefa.champions" to ("Champions League" to "دوري الأبطال"), "uefa.europa" to ("Europa League" to "الدوري الأوروبي"),
+        "uefa.europa.conf" to ("Conference League" to "دوري المؤتمر"), "caf.champions" to ("CAF Champions" to "أبطال أفريقيا"), "caf.confed" to ("CAF Confed. Cup" to "الكونفدرالية"),
+        "fifa.cwc" to ("Club World Cup" to "كأس العالم للأندية"),
+    )
+    /** A match's competition in the reader's language. */
+    fun compLabel(comp: String, ar: Boolean): String {
+        val e = comps.values.firstOrNull { it.first.equals(comp, true) } ?: comps[comp]
+        return if (e == null) comp else if (ar) e.second else e.first
     }
 
     fun data(t: Team): Data = cached(t) ?: sample(t)
@@ -250,10 +311,17 @@ object MatchRepo {
             val l = get(b + "eventslast.php?id=${t.id}")?.optJSONArray("results") ?: JSONArray()
             (0 until n.length()).mapNotNull { parseTsdb(n.getJSONObject(it)) } + (0 until l.length()).mapNotNull { parseTsdb(l.getJSONObject(it)) }
         } else {
-            val base = "https://site.api.espn.com/apis/site/v2/sports/soccer/${t.league}/teams/${t.id}/schedule"
-            val past = get(base)?.optJSONArray("events") ?: JSONArray()
-            val fut = get("$base?fixture=true")?.optJSONArray("events") ?: JSONArray()
-            (0 until past.length()).mapNotNull { parseEspn(past.getJSONObject(it)) } + (0 until fut.length()).mapNotNull { parseEspn(fut.getJSONObject(it)) }
+            // the league, the domestic cups and Europe, fetched side by side, so "next" and "last" cover every competition
+            val slugs = compsFor(t.league).distinct()
+            val out = java.util.concurrent.ConcurrentLinkedQueue<Match>()
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+            for (slug in slugs) for (fx in listOf(false, true)) pool.execute {
+                val ev = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/teams/${t.id}/schedule" + if (fx) "?fixture=true" else "")?.optJSONArray("events") ?: return@execute
+                val name = comps[slug]?.first ?: ""
+                for (i in 0 until ev.length()) parseEspn(ev.getJSONObject(i))?.let { out.add(if (name.isNotBlank()) it.copy(comp = name) else it) }
+            }
+            pool.shutdown(); pool.awaitTermination(40, java.util.concurrent.TimeUnit.SECONDS)
+            out.toList().distinctBy { it.id.ifBlank { it.time.toString() } }
         }
         if (all.isEmpty()) return false
         // remember the club's own badge as its fixtures show it
@@ -267,27 +335,58 @@ object MatchRepo {
         return true
     }
 
+    private val mem = object : android.util.LruCache<String, Bitmap>(12 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
+
+    /**
+     * Warms the badges and data the gallery shows (Barcelona, Real Madrid, the leagues), so pictures are
+     * there before the user opens the sport widgets. Runs once per app start in the background.
+     */
+    @Volatile private var warmed = false
+    fun warmUp(ctx: Context) {
+        if (warmed) return; warmed = true
+        Thread {
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+            teams.forEach { t -> pool.execute { runCatching { logo(ctx, t.badge, fetch = true) } } }
+            leagues.forEach { l -> pool.execute { runCatching { if (leagueLogo(l).isBlank()) teamsOf(l); logo(ctx, leagueLogo(l), fetch = true) } } }
+            pool.execute { runCatching { if (stale(favourite)) refresh(ctx, favourite) } }
+            pool.execute { runCatching { LeagueRepo.standings("esp.1", true); LeagueRepo.scorers("esp.1", true); LeagueRepo.round("esp.1", true); LeagueRepo.prefetchImages(ctx, "esp.1") } }
+            pool.shutdown()
+        }.start()
+    }
+
     private fun logoFile(ctx: Context, url: String) = File(File(ctx.filesDir, "logos").apply { mkdirs() }, url.hashCode().toUInt().toString() + ".png")
+
+    /** The ESPN slug of a competition, from its name (falls back to the club's league). */
+    fun slugOf(comp: String, fallback: String) = comps.entries.firstOrNull { it.value.first.equals(comp, true) }?.key ?: fallback
+
+    /** Downloads [src] and keeps it as the picture of [url] (a stand-in when the first address has none). */
+    fun saveAs(ctx: Context, url: String, src: String) {
+        fun load(u: String): ByteArray? { val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 10_000; c.readTimeout = 10_000; return try { if (c.responseCode == 200) c.inputStream.readBytes() else null } finally { c.disconnect() } }
+        val b = runCatching { load(src) ?: load(src.removeSuffix("/small")) }.getOrNull() ?: return
+        if (BitmapFactory.decodeByteArray(b, 0, b.size) != null) { logoFile(ctx, url).writeBytes(b); mem.remove(url) }
+    }
 
     fun logo(ctx: Context, url: String, fetch: Boolean = false): Bitmap? {
         if (url.isBlank()) return null
         val f = logoFile(ctx, url)
+        if (fetch && f.exists() && "espncdn.com" in url && Prefs.getString("logos_v2") != "1") { File(ctx.filesDir, "logos").listFiles()?.forEach { it.delete() }; Prefs.setString("logos_v2", "1"); mem.evictAll() }
         if (!f.exists() && fetch) runCatching {
             val small = when {
-                "espncdn.com" in url -> "https://a.espncdn.com/combiner/i?img=" + java.net.URLEncoder.encode(URL(url).path, "UTF-8") + "&w=96&h=96"
+                "espncdn.com" in url -> "https://a.espncdn.com/combiner/i?img=" + java.net.URLEncoder.encode(URL(url).path, "UTF-8") + "&w=200&h=200"
                 "thesportsdb.com" in url -> "$url/tiny"
                 else -> url
             }
             fun load(u: String): ByteArray? { val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 10_000; c.readTimeout = 10_000; return try { if (c.responseCode == 200) c.inputStream.readBytes() else null } finally { c.disconnect() } }
             val bytes = load(small) ?: load(url)
-            if (bytes != null) f.writeBytes(bytes)
+            if (bytes != null && BitmapFactory.decodeByteArray(bytes, 0, bytes.size) != null) f.writeBytes(bytes)
         }
+        mem.get(url)?.let { return it }
         if (!f.exists()) return null
         return runCatching {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o)
-            var s = 1; while (o.outWidth / (s * 2) >= 96) s *= 2
+            var s = 1; while (o.outWidth / (s * 2) >= 200) s *= 2
             BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = s })
-        }.getOrNull()
+        }.getOrNull()?.also { mem.put(url, it) }
     }
 
     private fun sideJson(s: Side) = JSONObject().put("n", s.name).put("l", s.logo).put("s", s.score).put("h", s.home)

@@ -36,12 +36,12 @@ object NewCatalog {
     // ------------------------------------------------------------------ football
     private val matchF = setOf(Feat.TEAM, Feat.ACCENT, Feat.HOUR24)
     private fun match(id: String, en: String, ar: String, shape: Shape, pro: Boolean, team: Int, look: (WidgetConfig) -> WidgetConfig, popular: Boolean = false, draw: (RenderCtx) -> Unit) =
-        WidgetStyle("match_$id", Cat.SPORT, en, ar, shape, pro = pro, isNew = true, popular = popular, feats = matchF, upd = dU, defaults = { look(it.copy(variant = team)) }, draw = draw)
+        WidgetStyle("match_$id", Cat.SPORT, en, ar, shape, pro = pro, isNew = true, popular = popular, feats = matchF, upd = dU, defaults = { look(it.copy(variant = 10)) }, draw = draw)
 
     // ------------------------------------------------------------------ sport (league data)
     private fun sport(id: String, en: String, ar: String, shape: Shape, pro: Boolean, popular: Boolean = false, draw: (RenderCtx) -> Unit) =
         WidgetStyle("sport_$id", Cat.SPORT, en, ar, shape, pro = pro, isNew = true, popular = popular, feats = matchF, upd = dU,
-            defaults = { it.copy(fill = Fill.GRADIENT, bgColor = 0xFF1C1D21.toInt(), bgColor2 = 0xFF26272C.toInt(), accent = 0xFF3FA9F5.toInt(), color2 = 0x99FFFFFF.toInt(), variant = 9) }, draw = draw)
+            defaults = { it.copy(fill = Fill.GRADIENT, bgColor = 0xFF1C1D21.toInt(), bgColor2 = 0xFF26272C.toInt(), accent = 0xFF3FA9F5.toInt(), color2 = 0x99FFFFFF.toInt(), variant = 10) }, draw = draw)
 
     // ------------------------------------------------------------------ living dhikr (moves; tap to count)
     private val dhikrF = setOf(Feat.ACCENT)
@@ -113,8 +113,8 @@ object NewCatalog {
         match("form", "Team Form", "مستوى الفريق", W, false, 3, red) { MatchR.form(it) },
         match("tall", "Match · Tall", "الماتش · طولي", T, true, 0, pitch) { MatchR.tall(it) },
         match("score", "Big Score", "النتيجة الكبيرة", W, true, 9, white) { MatchR.score(it) },
-        match("liverpool", "Match · Reds", "ماتش الريدز", W, false, 3, red) { MatchR.wide(it) },
-        match("madrid", "Match · Madrid", "ماتش مدريد", W, false, 9, gold) { MatchR.wide(it) },
+        match("liverpool", "Match · Red", "الماتش · أحمر", W, false, 3, red) { MatchR.wide(it) },
+        match("madrid", "Match · Gold", "الماتش · دهبي", W, false, 9, gold) { MatchR.wide(it) },
 
         // ========================================================= SPORT (10)
         sport("card", "Match Card", "كارت الماتش", Shape.XL, true, popular = true) { SportR.card(it) },
@@ -125,6 +125,8 @@ object NewCatalog {
         sport("round", "This Round", "ماتشات الجولة", L, false) { SportR.round(it) },
         sport("events", "Goals & Cards", "الأهداف والكروت", L, true) { SportR.events(it) },
         sport("events_w", "Goals · Wide", "الأهداف · عريض", W, false) { SportR.events(it) },
+        sport("fixtures", "My Matches", "ماتشاتي", W, false, popular = true) { SportR.fixtures(it) },
+        sport("fixtures_l", "My Matches · Big", "ماتشاتي · كبير", L, false) { SportR.fixtures(it) },
         sport("myteam", "My Team", "فريقي", L, false, popular = true) { SportR.myTeam(it) },
         sport("myteam_xl", "My Team · Big", "فريقي · كبير", Shape.XL, true) { SportR.myTeam(it) },
 

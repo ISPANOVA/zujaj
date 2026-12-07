@@ -11,7 +11,7 @@ import java.net.URL
  * goals & cards of a match. ESPN leagues only (the Egyptian league's free source has none of these).
  */
 object LeagueRepo {
-    data class Row(val rank: Int, val team: String, val short: String, val logo: String, val played: Int, val gd: String, val pts: Int)
+    data class Row(val rank: Int, val team: String, val short: String, val logo: String, val played: Int, val gd: String, val pts: Int, val group: String = "")
     data class Scorer(val name: String, val team: String, val goals: Int, val assists: Int, val photo: String)
     data class Event(val minute: String, val kind: String, val player: String, val team: String, val photo: String)
 
@@ -42,7 +42,7 @@ object LeagueRepo {
             val j = get("https://site.api.espn.com/apis/v2/sports/soccer/$league/standings") ?: return@cache null
             // cups (Champions League phase) may nest groups; take every entry, ordered by rank
             val out = JSONArray()
-            fun walk(o: JSONObject) {
+            fun walk(o: JSONObject, gp: String) {
                 o.optJSONObject("standings")?.optJSONArray("entries")?.let { en ->
                     for (i in 0 until en.length()) {
                         val e = en.getJSONObject(i); val t = e.getJSONObject("team")
@@ -50,14 +50,14 @@ object LeagueRepo {
                         for (k in 0 until st.length()) { val x = st.getJSONObject(k); m[x.optString("name")] = x.optString("displayValue") }
                         out.put(JSONObject().put("r", m["rank"]?.toIntOrNull() ?: (i + 1)).put("n", t.optString("displayName")).put("a", t.optString("abbreviation"))
                             .put("l", t.optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty())
-                            .put("p", m["gamesPlayed"]?.toIntOrNull() ?: 0).put("g", m["pointDifferential"] ?: "0").put("s", m["points"]?.toIntOrNull() ?: 0))
+                            .put("p", m["gamesPlayed"]?.toIntOrNull() ?: 0).put("g", m["pointDifferential"] ?: "0").put("s", m["points"]?.toIntOrNull() ?: 0).put("gp", gp))
                     }
                 }
-                o.optJSONArray("children")?.let { ch -> for (i in 0 until ch.length()) walk(ch.getJSONObject(i)) }
+                o.optJSONArray("children")?.let { ch -> for (i in 0 until ch.length()) ch.getJSONObject(i).let { c -> walk(c, if (ch.length() > 1) c.optString("name", c.optString("abbreviation")) else "") } }
             }
-            walk(j); out.toString()
+            walk(j, ""); out.toString()
         } else cachedOnly(key)
-        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.getInt("r"), it.optString("n"), it.optString("a"), it.optString("l"), it.optInt("p"), it.optString("g"), it.optInt("s")) }.sortedBy { it.rank } }.getOrDefault(emptyList())
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.getInt("r"), it.optString("n"), it.optString("a"), it.optString("l"), it.optInt("p"), it.optString("g"), it.optInt("s"), it.optString("gp")) }.sortedWith(compareBy({ it.group }, { it.rank })) }.getOrDefault(emptyList())
     }
 
     // ------------------------------------------------------------------------------------------ scorers
@@ -70,12 +70,12 @@ object LeagueRepo {
             for (i in 0 until minOf(10, ls.length())) {
                 val l = ls.getJSONObject(i); val a = l.getJSONObject("athlete")
                 val assists = Regex("A: (\\d+)").find(l.optString("shortDisplayValue"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                out.put(JSONObject().put("n", a.optString("shortName", a.optString("displayName"))).put("t", a.optJSONObject("team")?.optString("abbreviation") ?: l.optJSONObject("team")?.optString("abbreviation").orEmpty())
+                out.put(JSONObject().put("n", a.optString("shortName", a.optString("displayName"))).put("fn", a.optString("displayName")).put("t", a.optJSONObject("team")?.optString("abbreviation") ?: l.optJSONObject("team")?.optString("abbreviation").orEmpty())
                     .put("g", l.optInt("value")).put("a", assists).put("p", headshot(a.optString("id"))))
             }
             out.toString()
         } else cachedOnly(key)
-        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Scorer(it.optString("n"), it.optString("t"), it.optInt("g"), it.optInt("a"), it.optString("p")) } }.getOrDefault(emptyList())
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Prefs.setString("fn_" + it.optString("p"), it.optString("fn")); Scorer(it.optString("n"), it.optString("t"), it.optInt("g"), it.optInt("a"), it.optString("p")) } }.getOrDefault(emptyList())
     }
 
     // ------------------------------------------------------------------------------------------ this round
@@ -111,7 +111,7 @@ object LeagueRepo {
                 val p = k.optJSONArray("participants")?.optJSONObject(0)?.optJSONObject("athlete")
                 out.put(JSONObject().put("m", k.optJSONObject("clock")?.optString("displayValue").orEmpty()).put("k", kind)
                     .put("p", p?.optString("shortName", p.optString("displayName")).orEmpty()).put("t", k.optJSONObject("team")?.optString("abbreviation").orEmpty())
-                    .put("ph", headshot(p?.optString("id").orEmpty())))
+                    .put("ph", headshot(p?.optString("id").orEmpty())).put("fn", p?.optString("displayName").orEmpty()))
             }
             out.toString()
         } else cachedOnly(key)
@@ -120,9 +120,27 @@ object LeagueRepo {
 
     /** Downloads the badges and player photos the sport widgets will draw (kept on the phone). */
     fun prefetchImages(ctx: Context, league: String, eventId: String = "") {
-        val urls = standings(league, false).map { it.logo } + scorers(league, false).map { it.photo } +
-            round(league, false).flatMap { listOf(it.home.logo, it.away.logo) } + events(league, eventId, false).map { it.photo }
-        urls.filter { it.isNotBlank() }.distinct().forEach { runCatching { MatchRepo.logo(ctx, it, fetch = true) } }
+        val urls = standings(league, false).map { it.logo } + round(league, false).flatMap { listOf(it.home.logo, it.away.logo) }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        urls.filter { it.isNotBlank() }.distinct().forEach { u -> pool.execute { runCatching { MatchRepo.logo(ctx, u, fetch = true) } } }
+        // player photos: ESPN's headshot, else the player's picture from TheSportsDB, saved under the same address
+        val people = scorers(league, false).map { it.photo to Prefs.getString("fn_" + it.photo) } + eventsRaw(eventId)
+        people.filter { it.first.isNotBlank() }.distinctBy { it.first }.forEach { (u, full) -> pool.execute { runCatching { playerPhoto(ctx, u, full) } } }
+        pool.shutdown(); pool.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS)
+    }
+    private fun eventsRaw(eventId: String): List<Pair<String, String>> = runCatching {
+        val a = JSONArray(Prefs.getString("ev_$eventId").ifBlank { return emptyList() })
+        (0 until a.length()).map { a.getJSONObject(it) }.map { it.optString("ph") to it.optString("fn") }
+    }.getOrDefault(emptyList())
+
+    private fun playerPhoto(ctx: Context, url: String, full: String) {
+        if (MatchRepo.logo(ctx, url, fetch = true) != null || full.isBlank()) return
+        if (Prefs.getString("phx_$url") == "1") return // already looked, nothing found
+        Prefs.setString("phx_$url", "1")
+        val j = get("https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=" + java.net.URLEncoder.encode(full, "UTF-8").replace("+", "%20")) ?: return
+        val pl = j.optJSONArray("player")?.optJSONObject(0) ?: return
+        val img = listOf("strCutout", "strThumb", "strRender").map { pl.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" } ?: return
+        MatchRepo.saveAs(ctx, url, "$img/small")
     }
 
     /** Background refresh for every sport widget on the screen; true if something changed. */
@@ -131,18 +149,19 @@ object LeagueRepo {
         var any = false
         for (c in cfgs) {
             val t = MatchRepo.teamOf(c)
-            if (!espn(t.league)) continue
+            val lg = MatchRepo.leagueOf(c)
+            if (!espn(lg)) continue
             when {
-                c.styleId.contains("table") || c.styleId.contains("myteam") || c.styleId.contains("card") -> any = standings(t.league, true).isNotEmpty() || any
+                c.styleId.contains("table") || c.styleId.contains("myteam") || c.styleId.contains("card") -> any = standings(lg, true).isNotEmpty() || any
             }
-            if (c.styleId.contains("scorers")) any = scorers(t.league, true).isNotEmpty() || any
-            if (c.styleId.contains("round")) any = round(t.league, true).isNotEmpty() || any
+            if (c.styleId.contains("scorers")) any = scorers(lg, true).isNotEmpty() || any
+            if (c.styleId.contains("round")) any = round(lg, true).isNotEmpty() || any
             if (c.styleId.contains("events") || c.styleId.contains("card")) {
                 val m = MatchRepo.cached(t)?.let { d -> d.last.firstOrNull { it.live } ?: d.last.firstOrNull() }
-                if (m != null && m.id.isNotBlank()) any = events(t.league, m.id, true).isNotEmpty() || any
+                if (m != null && m.id.isNotBlank()) any = events(MatchRepo.slugOf(m.comp, t.league), m.id, true).isNotEmpty() || any
             }
             val m0 = MatchRepo.cached(t)?.let { d -> d.last.firstOrNull { it.live } ?: d.last.firstOrNull() }
-            prefetchImages(ctx, t.league, m0?.id.orEmpty())
+            prefetchImages(ctx, lg, m0?.id.orEmpty())
         }
         return any
     }

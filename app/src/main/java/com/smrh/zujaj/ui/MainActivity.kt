@@ -188,6 +188,7 @@ open class MainActivity : ComponentActivity() {
         bars()
         super.onCreate(savedInstanceState)
         runCatching { com.smrh.zujaj.ads.Ads.start(this) }
+        com.smrh.zujaj.data.MatchRepo.warmUp(applicationContext)
         com.smrh.zujaj.CrashLog.lastIntent = "${intent?.action} ${intent?.extras?.keySet()?.joinToString()}"
         // a bad or stale widget intent must never stop the app from opening: fall back to Home
         nav = Nav(runCatching { startScreen(intent) }.getOrDefault(Screen.Home))
