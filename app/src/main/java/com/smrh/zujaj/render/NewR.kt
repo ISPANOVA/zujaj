@@ -674,11 +674,12 @@ object Weather3R {
         r.text(cond(r) + "  ·  " + r.t("H ", "ع ") + tmp(r, w(r).hi) + "  " + r.t("L ", "ص ") + tmp(r, w(r).lo), x, r.h - p - 6 * r.u, 9.5f * r.u * r.s2, r.c2, r.sansBold, al(r), maxW = r.w * 0.7f)
     }
 
-    /** small: temperature centred, condition under */
+    /** small / tall: the sky on top, temperature and condition underneath */
     fun bubble(r: RenderCtx) {
-        r.textTight(tmp(r, w(r).temp), r.w / 2, r.h * 0.5f, r.h * 0.3f * r.s1, r.c1, r.sansBold)
-        r.text(cond(r), r.w / 2, r.h * 0.74f, 9.5f * r.u * r.s2, r.c2, r.sansBold, Paint.Align.CENTER, maxW = r.w - 2 * r.pad)
-        r.text(city(r), r.w / 2, r.pad + 8 * r.u, 9 * r.u, r.c2, r.sansBold, Paint.Align.CENTER, maxW = r.w - 2 * r.pad)
+        val z = LiveR.zone(r); val top = z.bottom
+        val rest = r.h - r.pad - top
+        r.textTight(tmp(r, w(r).temp), r.w / 2, top + rest * 0.4f, min(rest * 0.5f, r.w * 0.32f) * r.s1, r.c1, r.sansBold, maxW = r.w - 2 * r.pad)
+        r.text(cond(r) + " · " + city(r), r.w / 2, top + rest * 0.86f, 9 * r.u * r.s2, r.c2, r.sansBold, Paint.Align.CENTER, maxW = r.w - 2 * r.pad)
     }
 
     /** next hours as a glowing strip along the bottom */
@@ -703,30 +704,30 @@ object Weather3R {
     /** week ahead, big */
     fun week(r: RenderCtx) {
         val p = r.pad; val ds = w(r).days.take(5)
-        hero(r)
+        val x = sx(r, p + 4 * r.u, r.w - p - 4 * r.u)
+        r.text(tmp(r, w(r).temp), x, r.h * 0.2f, 26 * r.u * r.s1, r.c1, r.sansBold, al(r))
+        r.text(city(r), x, r.h * 0.36f, 9.5f * r.u * r.s2, r.c2, r.sansBold, al(r), maxW = r.w * 0.28f)
+        r.text(cond(r), x, r.h * 0.44f, 9 * r.u * r.s2, r.c2, r.sans, al(r), maxW = r.w * 0.28f)
         if (ds.isEmpty()) return
-        val top = r.h * 0.6f; val bh = r.h - p - top - 18 * r.u
+        val top = r.h * 0.62f; val bh = r.h - p - top
+        r.canvas.drawRoundRect(RectF(p, top - 8 * r.u, r.w - p, r.h - p), 14 * r.u, 14 * r.u, r.fillPaint(withAlpha(Color.BLACK, 70)))
         val cw = (r.w - 2 * p) / ds.size
         ds.forEachIndexed { i, d ->
             val k = if (r.ar) ds.size - 1 - i else i; val cx = p + cw * (k + 0.5f)
             val day = LocalDate.ofEpochDay(d.epochDay)
-            r.text(if (i == 0) r.t("Today", "النهارده") else Calendars.dayName(day, r.ar).take(if (r.ar) 6 else 3), cx, top, 8.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
-            Glyphs.weather(r.canvas, d.cond, false, cx, top + bh * 0.45f, 8 * r.u)
-            r.text(tmp(r, d.hi) + " " + tmp(r, d.lo), cx, top + bh * 0.9f, 8.5f * r.u, r.c1, r.sansBold, Paint.Align.CENTER, maxW = cw)
+            r.text(if (i == 0) r.t("Today", "النهارده") else Calendars.dayName(day, r.ar).take(if (r.ar) 6 else 3), cx, top + bh * 0.08f, 8.5f * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
+            Glyphs.weather(r.canvas, d.cond, false, cx, top + bh * 0.42f, 8 * r.u)
+            r.text(tmp(r, d.hi) + " " + tmp(r, d.lo), cx, top + bh * 0.78f, 8.5f * r.u, r.c1, r.sansBold, Paint.Align.CENTER, maxW = cw)
         }
     }
 
-    /** "feels" card: humidity and wind dials */
+    /** "feels" card: humidity and wind with the temperature */
     fun feel(r: RenderCtx) {
-        val p = r.pad
-        hero(r)
-        val cx = sx(r, r.w - p - 30 * r.u, p + 30 * r.u)
+        val p = r.pad; val x = sx(r, p + 4 * r.u, r.w - p - 4 * r.u)
+        r.text(city(r), x, p + 10 * r.u, 11 * r.u * r.s2, r.c1, r.sansBold, al(r), maxW = r.w * 0.55f)
+        r.text(tmp(r, w(r).temp), x, r.h * 0.46f, r.h * 0.3f * r.s1, r.c1, F.SANS, al(r))
         val hum = w(r).humidity.roundToInt(); val wind = w(r).wind.roundToInt()
-        listOf(r.t("Humidity", "الرطوبة") to "${r.n(hum)}%", r.t("Wind", "الرياح") to "${r.n(wind)} ${r.t("km/h", "كم/س")}").forEachIndexed { i, (l, v) ->
-            val y = r.h * (0.38f + i * 0.26f)
-            r.text(v, cx, y, 12 * r.u, r.c1, r.sansBold, Paint.Align.CENTER)
-            r.text(l, cx, y + 13 * r.u, 8 * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
-        }
+        r.text(r.t("Humidity ", "الرطوبة ") + r.n(hum) + "%   ·   " + r.t("Wind ", "الرياح ") + r.n(wind) + r.t(" km/h", " كم/س"), x, r.h - p - 6 * r.u, 9.5f * r.u * r.s2, r.c2, r.sansBold, al(r), maxW = r.w * 0.58f)
     }
 
     /** extra drawing on top of the moving sky: lightning for storms, heat shimmer for hot days */

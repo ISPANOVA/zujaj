@@ -68,7 +68,7 @@ object MatchRepo {
     /** Sample shown in previews / before the first fetch. */
     fun sample(t: Team): Data {
         val now = System.currentTimeMillis()
-        val opp = if (t.id == 10207) "Zamalek" else "Real Madrid"
+        val opp = when (t.id) { 10207 -> "Zamalek"; 86 -> "Barcelona"; else -> "Real Madrid" }
         val me = Side(t.en, "", "", true)
         return Data(t, Match(now + 26 * 3600_000L, "pre", "", "", me, Side(opp, "", "", false)),
             listOf(Match(now - 4 * 86400_000L, "post", "FT", "", me.copy(score = "2"), Side(opp, "", "1", false))), now)
