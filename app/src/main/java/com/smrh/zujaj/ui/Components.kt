@@ -45,6 +45,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -325,14 +330,31 @@ fun SwitchRow(label: String, value: Boolean, sub: String? = null, icon: ImageVec
 fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon: ImageVector? = null, iconColor: Color = Color(0xFF8B7CFF), onChange: (T) -> Unit) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    RowBase(label, onClick = { open = true }, icon = icon, iconColor = iconColor) {
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(options.firstOrNull { it.first == value }?.second ?: "", color = LocalAccent.current, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                Icon(Icons.Rounded.UnfoldMore, null, tint = LocalAccent.current.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-            }
-            DropdownMenu(open, { open = false }, modifier = Modifier.background(Z.surface2)) {
-                options.forEach { (v, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { Haptics.tick(ctx); onChange(v); open = false }) }
+    val accent = LocalAccent.current
+    RowBase(label, onClick = { Haptics.tick(ctx); open = true }, icon = icon, iconColor = iconColor) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(options.firstOrNull { it.first == value }?.second ?: "", color = accent, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Icon(Icons.Rounded.UnfoldMore, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+        }
+    }
+    // a proper sheet instead of a cramped pop-up menu: big rows, the current one ticked
+    if (open) @OptIn(ExperimentalMaterial3Api::class) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Z.surface, dragHandle = {
+        Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(36.dp, 4.dp).clip(CircleShape).background(Z.tint(0.2f)))
+    }) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = Z.text, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp, top = 4.dp))
+            options.forEach { (v, l) ->
+                val on = v == value
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (on) accent.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable { Haptics.tick(ctx); onChange(v); open = false }.padding(horizontal = 14.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(l, color = if (on) Z.text else Z.text.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+                    if (on) Box(Modifier.size(24.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Check, null, tint = Color.Black.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                    }
+                }
             }
         }
     }

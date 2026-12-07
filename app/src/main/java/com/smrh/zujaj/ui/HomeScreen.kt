@@ -266,6 +266,10 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
     val f by androidx.compose.animation.core.animateFloatAsState(if (folded) 1f else 0f,
         androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.1f, 1f)), label = "fold")
     val rtl = Prefs.isRtlUi
+    // the bar wears the app's own colour
+    val acc = LocalAccent.current
+    val barTop = androidx.compose.ui.graphics.lerp(Color(0xFF1A1A1F), acc, 0.18f)
+    val barBottom = androidx.compose.ui.graphics.lerp(Color(0xFF0E0E11), acc, 0.08f)
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
     ) {
@@ -278,8 +282,8 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
             Modifier.absoluteOffset(x = x).width(w).height(h).align(androidx.compose.ui.AbsoluteAlignment.CenterLeft)
                 .shadow(18.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(RoundedCornerShape(50))
-                .background(Brush.verticalGradient(listOf(Color(0xFF1A1A1F), Color(0xFF0E0E11))))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+                .background(Brush.verticalGradient(listOf(barTop, barBottom)))
+                .border(1.dp, acc.copy(alpha = 0.28f), RoundedCornerShape(50))
                 .pointerInput(n, rtl, folded) {
                     if (folded) {
                         detectTapGestures { Haptics.tick(ctx); onUnfold() }
@@ -314,12 +318,12 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
             if (openAlpha > 0f) Box(Modifier.requiredWidth(barW).fillMaxHeight().graphicsLayer { alpha = openAlpha }) {
                 val discX = pad + itemW * (if (rtl) (n - 1 - pos) else pos)
                 Box(Modifier.absoluteOffset(x = discX).width(itemW).fillMaxHeight().padding(vertical = 5.dp)
-                    .clip(RoundedCornerShape(50)).background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.07f)))))
+                    .clip(RoundedCornerShape(50)).background(Brush.radialGradient(listOf(acc.copy(alpha = 0.38f), acc.copy(alpha = 0.16f)))))
                 Row(Modifier.fillMaxSize().padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) {
                     dests.forEachIndexed { i, d ->
                         val near = 1f - kotlin.math.abs(pos - i).coerceAtMost(1f)
                         Box(Modifier.width(itemW).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            Icon(d.icon, tr(d.en, d.ar), tint = lerp(Color.White.copy(alpha = 0.62f), Color.White, near),
+                            Icon(d.icon, tr(d.en, d.ar), tint = lerp(Color.White.copy(alpha = 0.62f), acc, near),
                                 modifier = Modifier.size(24.dp).graphicsLayer { val k = 1f + 0.12f * near; scaleX = k; scaleY = k })
                         }
                     }
@@ -369,7 +373,8 @@ fun collection(key: String): List<WidgetStyle> {
     val all = Flags.visible()
     return when (key) {
         "popular" -> all.filter { it.popular }
-        "new" -> all.filter { Flags.isNew(it) }
+        // this update's widgets, all in one place
+        "new" -> com.smrh.zujaj.catalog.NewCatalog.styles.map { it.id }.toSet().let { ids -> all.filter { it.id in ids } }
         "free" -> all.filter { !Flags.isPro(it) }
         "saved" -> all.filter { Prefs.favorites.contains(it.id) }
         "all" -> all

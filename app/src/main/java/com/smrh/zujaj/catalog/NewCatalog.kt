@@ -36,7 +36,12 @@ object NewCatalog {
     // ------------------------------------------------------------------ football
     private val matchF = setOf(Feat.TEAM, Feat.ACCENT, Feat.HOUR24)
     private fun match(id: String, en: String, ar: String, shape: Shape, pro: Boolean, team: Int, look: (WidgetConfig) -> WidgetConfig, popular: Boolean = false, draw: (RenderCtx) -> Unit) =
-        WidgetStyle("match_$id", Cat.COUNTERS, en, ar, shape, pro = pro, isNew = true, popular = popular, feats = matchF, upd = dU, defaults = { look(it.copy(variant = team)) }, draw = draw)
+        WidgetStyle("match_$id", Cat.SPORT, en, ar, shape, pro = pro, isNew = true, popular = popular, feats = matchF, upd = dU, defaults = { look(it.copy(variant = team)) }, draw = draw)
+
+    // ------------------------------------------------------------------ sport (league data)
+    private fun sport(id: String, en: String, ar: String, shape: Shape, pro: Boolean, popular: Boolean = false, draw: (RenderCtx) -> Unit) =
+        WidgetStyle("sport_$id", Cat.SPORT, en, ar, shape, pro = pro, isNew = true, popular = popular, feats = matchF, upd = dU,
+            defaults = { it.copy(fill = Fill.GRADIENT, bgColor = 0xFF1C1D21.toInt(), bgColor2 = 0xFF26272C.toInt(), accent = 0xFF3FA9F5.toInt(), color2 = 0x99FFFFFF.toInt(), variant = 9) }, draw = draw)
 
     // ------------------------------------------------------------------ living dhikr (moves; tap to count)
     private val dhikrF = setOf(Feat.ACCENT)
@@ -110,6 +115,18 @@ object NewCatalog {
         match("score", "Big Score", "النتيجة الكبيرة", W, true, 9, white) { MatchR.score(it) },
         match("liverpool", "Match · Reds", "ماتش الريدز", W, false, 3, red) { MatchR.wide(it) },
         match("madrid", "Match · Madrid", "ماتش مدريد", W, false, 9, gold) { MatchR.wide(it) },
+
+        // ========================================================= SPORT (10)
+        sport("card", "Match Card", "كارت الماتش", Shape.XL, true, popular = true) { SportR.card(it) },
+        sport("table", "League Table", "جدول الدوري", L, false, popular = true) { SportR.table(it) },
+        sport("table_w", "Table · Wide", "الجدول · عريض", W, false) { SportR.table(it) },
+        sport("scorers", "Top Scorers", "الهدافين", L, true, popular = true) { SportR.scorers(it) },
+        sport("scorers_w", "Scorers · Wide", "الهدافين · عريض", W, false) { SportR.scorers(it) },
+        sport("round", "This Round", "ماتشات الجولة", L, false) { SportR.round(it) },
+        sport("events", "Goals & Cards", "الأهداف والكروت", L, true) { SportR.events(it) },
+        sport("events_w", "Goals · Wide", "الأهداف · عريض", W, false) { SportR.events(it) },
+        sport("myteam", "My Team", "فريقي", L, false, popular = true) { SportR.myTeam(it) },
+        sport("myteam_xl", "My Team · Big", "فريقي · كبير", Shape.XL, true) { SportR.myTeam(it) },
 
         // ========================================================= LIVING DHIKR (11)
         dhikr("beads", "Living Dhikr · Beads", "الذكر الحي · سبحة", W, false, sand, popular = true,

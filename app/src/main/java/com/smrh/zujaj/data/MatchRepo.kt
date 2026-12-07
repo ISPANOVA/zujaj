@@ -22,7 +22,7 @@ object MatchRepo {
         fun name(ar: Boolean) = if (ar) this.ar.ifBlank { arNames[en] ?: en } else en
     }
     data class Side(val name: String, val logo: String, val score: String, val home: Boolean)
-    data class Match(val time: Long, val state: String, val clock: String, val comp: String, val home: Side, val away: Side) {
+    data class Match(val time: Long, val state: String, val clock: String, val comp: String, val home: Side, val away: Side, val id: String = "") {
         val live get() = state == "in"
         val done get() = state == "post"
     }
@@ -168,12 +168,19 @@ object MatchRepo {
 
     private fun espnTeams(l: League): List<Team> {
         val j = get("https://site.api.espn.com/apis/site/v2/sports/soccer/${l.slug}/teams") ?: return emptyList()
-        val arr = j.getJSONArray("sports").getJSONObject(0).getJSONArray("leagues").getJSONObject(0).getJSONArray("teams")
+        val lg = j.getJSONArray("sports").getJSONObject(0).getJSONArray("leagues").getJSONObject(0)
+        lg.optJSONArray("logos")?.optJSONObject(0)?.optString("href")?.takeIf { it.isNotBlank() }?.let { Prefs.setString("lglogo_${l.key}", it) }
+        val arr = lg.getJSONArray("teams")
         return (0 until arr.length()).map { i ->
             val t = arr.getJSONObject(i).getJSONObject("team")
             val col = runCatching { 0xFF000000.toInt() or Integer.parseInt(t.optString("color", "444444").take(6), 16) }.getOrDefault(0xFF444444.toInt())
             Team("espn", l.slug, t.getString("id"), t.optString("displayName"), "", col, t.optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty())
         }.sortedBy { it.en }
+    }
+
+    /** The league's own badge (known once its clubs were loaded). */
+    fun leagueLogo(l: League): String = Prefs.getString("lglogo_${l.key}").ifBlank {
+        if (l.src == "tsdb") runCatching { get("https://www.thesportsdb.com/api/v1/json/123/lookupleague.php?id=${l.slug}")?.optJSONArray("leagues")?.optJSONObject(0)?.optString("strBadge").orEmpty() }.getOrDefault("").also { if (it.isNotBlank()) Prefs.setString("lglogo_${l.key}", it) } else ""
     }
 
     /** TheSportsDB's free key lists only part of a league, so the clubs are read from the season's fixtures. */
@@ -213,8 +220,9 @@ object MatchRepo {
         val (h, w) = if (a.home) a to b else b to a
         Match(java.time.Instant.parse(e.getString("date").let { if (it.length == 17) it.dropLast(1) + ":00Z" else it }).toEpochMilli(),
             type?.optString("state") ?: "pre", st?.optString("displayClock").orEmpty(),
-            e.optJSONObject("league")?.optString("abbreviation") ?: comp.optJSONObject("type")?.optString("abbreviation").orEmpty(), h, w)
+            e.optJSONObject("league")?.optString("abbreviation") ?: comp.optJSONObject("type")?.optString("abbreviation").orEmpty(), h, w, e.optString("id"))
     }.getOrNull()
+    fun parseEspnPublic(e: JSONObject) = parseEspn(e)
 
     private fun parseTsdb(e: JSONObject): Match? = runCatching {
         val ts = e.optString("strTimestamp").ifBlank { e.optString("dateEvent") + "T" + e.optString("strTime", "00:00:00") }
@@ -279,10 +287,10 @@ object MatchRepo {
     }
 
     private fun sideJson(s: Side) = JSONObject().put("n", s.name).put("l", s.logo).put("s", s.score).put("h", s.home)
-    private fun matchJson(m: Match) = JSONObject().put("t", m.time).put("st", m.state).put("c", m.clock).put("cp", m.comp).put("h", sideJson(m.home)).put("a", sideJson(m.away))
+    private fun matchJson(m: Match) = JSONObject().put("id", m.id).put("t", m.time).put("st", m.state).put("c", m.clock).put("cp", m.comp).put("h", sideJson(m.home)).put("a", sideJson(m.away))
     private fun toJson(d: Data) = JSONObject().put("u", d.updated).put("n", d.next?.let { matchJson(it) }).put("l", JSONArray(d.last.map { matchJson(it) }))
     private fun side(o: JSONObject) = Side(o.optString("n"), o.optString("l"), o.optString("s"), o.optBoolean("h"))
-    private fun match(o: JSONObject) = Match(o.getLong("t"), o.optString("st"), o.optString("c"), o.optString("cp"), side(o.getJSONObject("h")), side(o.getJSONObject("a")))
+    private fun match(o: JSONObject) = Match(o.getLong("t"), o.optString("st"), o.optString("c"), o.optString("cp"), side(o.getJSONObject("h")), side(o.getJSONObject("a")), o.optString("id"))
     private fun parseCache(t: Team, o: JSONObject): Data {
         val l = o.optJSONArray("l") ?: JSONArray()
         return Data(t, o.optJSONObject("n")?.let { match(it) }, (0 until l.length()).map { match(l.getJSONObject(it)) }, o.optLong("u"))
@@ -291,7 +299,7 @@ object MatchRepo {
     /** Refreshes every team that a placed widget follows; true if any widget should redraw. */
     fun refreshPlaced(ctx: Context, force: Boolean = false): Boolean {
         val ids = com.smrh.zujaj.widget.WidgetUpdater.allIds(ctx)
-        val followed = ids.mapNotNull { Prefs.widgetConfig(it) }.filter { it.styleId.startsWith("match_") }.map { teamOf(it) }.distinctBy { it.src + it.id }
+        val followed = ids.mapNotNull { Prefs.widgetConfig(it) }.filter { it.styleId.startsWith("match_") || it.styleId.startsWith("sport_") }.map { teamOf(it) }.distinctBy { it.src + it.id }
         var any = false
         for (t in followed) if (force || stale(t)) any = refresh(ctx, t) || any
         return any
@@ -303,7 +311,7 @@ object MatchRepo {
         if (inFlight) return
         inFlight = true
         Thread {
-            try { if (refreshPlaced(ctx)) com.smrh.zujaj.widget.WidgetUpdater.updateWhere(ctx) { it.id.startsWith("match_") } }
+            try { if (refreshPlaced(ctx)) com.smrh.zujaj.widget.WidgetUpdater.updateWhere(ctx) { it.id.startsWith("match_") || it.id.startsWith("sport_") } }
             finally { inFlight = false }
         }.start()
     }

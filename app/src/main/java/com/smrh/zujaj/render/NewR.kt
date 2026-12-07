@@ -170,7 +170,10 @@ object CoupleR {
     fun count(r: RenderCtx) {
         val p = r.pad
         val (y, m, d) = ymd(r)
-        r.text(nameLine(r), sx(r, p, r.w - p), p + 8 * r.u, 10 * r.u * r.s2, r.accent, r.sansBold, al(r), maxW = r.w - 2 * p)
+        val ar0 = 11 * r.u
+        val ax = if (r.ar) p + ar0 else r.w - p - ar0
+        avatar(r, 1, ax, p + 8 * r.u, ar0); avatar(r, 0, ax + (if (r.ar) 1 else -1) * ar0 * 1.5f, p + 8 * r.u, ar0)
+        r.text(nameLine(r), sx(r, p, r.w - p), p + 8 * r.u, 10 * r.u * r.s2, r.accent, r.sansBold, al(r), maxW = r.w - 2 * p - 50 * r.u)
         val cells = listOf(y to r.t("Years", "سنين"), m to r.t("Months", "شهور"), d to r.t("Days", "أيام")).let { if (r.ar) it.reversed() else it }
         val cw = (r.w - 2 * p - 12 * r.u) / 3; val top = r.h * 0.3f; val bh = r.h * 0.5f
         cells.forEachIndexed { i, (v, l) ->
@@ -228,6 +231,9 @@ object CoupleR {
 
     fun minimal(r: RenderCtx) {
         val (a, b) = names(r)
+        // the two photos, small, in the corners
+        val ar0 = min(r.h * 0.16f, 22 * r.u)
+        avatar(r, 0, r.pad + ar0 + 2 * r.u, r.pad + ar0 + 2 * r.u, ar0); avatar(r, 1, r.w - r.pad - ar0 - 2 * r.u, r.pad + ar0 + 2 * r.u, ar0)
         val font = if (r.ar) F.RUQAA else F.PLAYFAIR
         r.textTight(if (a.isBlank() && b.isBlank()) r.t("You & Me", "أنا وإنت") else "$a  &  $b", r.w / 2, r.h * 0.3f, r.h * 0.2f * r.s1, r.c1, font, maxW = r.w - 2 * r.pad, maxH = r.h * 0.3f)
         r.text(r.t("since ", "من ") + Calendars.monthName(startOr(r).monthValue, r.ar) + " " + r.n(startOr(r).year), r.w / 2, r.h * 0.56f, 9.5f * r.u * r.s2, r.c2, r.sans, Paint.Align.CENTER)
@@ -402,18 +408,20 @@ object StreakR {
 
 // ================================================================================================ FOOTBALL
 object MatchR {
-    private fun data(r: RenderCtx): MatchRepo.Data {
+    fun data(r: RenderCtx): MatchRepo.Data {
         val t = MatchRepo.teamOf(r.cfg)
         if (!r.preview && MatchRepo.stale(t)) MatchRepo.kick(r.context)
         return MatchRepo.data(t)
     }
 
-    private fun crest(r: RenderCtx, s: MatchRepo.Side, cx: Float, cy: Float, rad: Float) {
-        val b = if (r.preview) null else MatchRepo.logo(r.context, s.logo)
+    fun crest(r: RenderCtx, s: MatchRepo.Side, cx: Float, cy: Float, rad: Float) {
+        // the club's own badge (downloaded once, then kept on the phone), drawn as it is
+        val b = MatchRepo.logo(r.context, s.logo)
         if (b != null) {
-            r.canvas.drawCircle(cx, cy, rad, r.fillPaint(withAlpha(Color.WHITE, 235)))
-            val k = rad * 0.78f
-            r.canvas.drawBitmap(b, null, RectF(cx - k, cy - k, cx + k, cy + k), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            val k = rad * 1.05f
+            val sc = min(2 * k / b.width, 2 * k / b.height)
+            val w = b.width * sc; val h = b.height * sc
+            r.canvas.drawBitmap(b, null, RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
             return
         }
         val team = MatchRepo.teams.firstOrNull { s.name.contains(it.en, true) || it.en.contains(s.name, true) }
@@ -424,8 +432,8 @@ object MatchR {
         r.text(ini, cx, cy, rad * 0.78f, if (lum > 150) Color.BLACK else Color.WHITE, F.SANS_BOLD, Paint.Align.CENTER)
     }
 
-    private fun nm(r: RenderCtx, s: MatchRepo.Side) = MatchRepo.name(s.name, r.ar)
-    private fun kickoff(r: RenderCtx, m: MatchRepo.Match): String {
+    fun nm(r: RenderCtx, s: MatchRepo.Side) = MatchRepo.name(s.name, r.ar)
+    fun kickoff(r: RenderCtx, m: MatchRepo.Match): String {
         val z = Instant.ofEpochMilli(m.time).atZone(ZoneId.systemDefault())
         val d = ChronoUnit.DAYS.between(r.today, z.toLocalDate())
         val day = when (d) { 0L -> r.t("Today", "النهارده"); 1L -> r.t("Tomorrow", "بكرة"); else -> Calendars.dayName(z.toLocalDate(), r.ar) + " " + r.n(z.dayOfMonth) }

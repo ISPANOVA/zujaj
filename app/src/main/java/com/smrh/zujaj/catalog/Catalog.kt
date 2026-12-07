@@ -58,6 +58,7 @@ enum class Cat(val en: String, val ar: String, val tags: String = "") {
     ISLAMIC("Islamic", "إسلامي", "islamic quran dhikr azkar tasbih islam اسلامي قران قرآن اذكار أذكار تسبيح ذكر"),
     MEDIA("Media", "الميديا", "music media song songs player audio spotify youtube anghami sound podcast موسيقى موسيقي مزيكا اغاني أغاني اغنيه أغنية مشغل ميديا صوت"),
     PHOTO("Photo", "صور", "photo photos picture pictures image gallery صور صوره صورة معرض"),
+    SPORT("Sport", "رياضة", "sport football soccer match score league table team club scorers رياضه رياضة كورة كوره ماتش مباراة دوري فريق نادي جدول هدافين الاهلي الزمالك"),
     COUNTERS("Counters", "عدادات", "counter countdown days timer event عداد عد تنازلي ايام أيام مناسبه"),
     APPS("Apps", "تطبيقات", "apps app shortcut shortcuts launcher تطبيقات تطبيق اختصارات"),
     PEOPLE("People", "أشخاص", "people contacts contact call friends اشخاص أشخاص جهات اتصال مكالمه"),

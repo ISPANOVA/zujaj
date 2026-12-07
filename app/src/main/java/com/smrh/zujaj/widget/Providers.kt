@@ -230,7 +230,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             Scheduler.scheduleAlarms(applicationContext); Scheduler.refreshWeatherIfNeeded(applicationContext, force = true)
         }
         Scheduler.refreshWeatherIfNeeded(applicationContext)
-        runCatching { if (com.smrh.zujaj.data.MatchRepo.refreshPlaced(applicationContext)) WidgetUpdater.updateWhere(applicationContext) { it.id.startsWith("match_") } }
+        runCatching { val a = com.smrh.zujaj.data.MatchRepo.refreshPlaced(applicationContext); val b = com.smrh.zujaj.data.LeagueRepo.refreshPlaced(applicationContext); if (a || b) WidgetUpdater.updateWhere(applicationContext) { it.id.startsWith("match_") || it.id.startsWith("sport_") } }
         runCatching { com.smrh.zujaj.data.Reminders.check(applicationContext) }
         runCatching { com.smrh.zujaj.data.Nudges.check(applicationContext) }
         runCatching { com.smrh.zujaj.data.Nudges.campaign(applicationContext) }

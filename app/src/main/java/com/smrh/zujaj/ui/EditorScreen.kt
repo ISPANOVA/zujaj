@@ -423,25 +423,22 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                     }
                 }
                 if (Feat.TEAM in f) Section(tr("Your team", "فريقك")) {
-                    val MR = com.smrh.zujaj.data.MatchRepo
-                    val cur = MR.teamOf(cfg)
-                    var lg by remember { mutableStateOf(MR.leagues.firstOrNull { it.slug == cur.league } ?: MR.leagues[0]) }
-                    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(MR.leagues.size) { i -> val l = MR.leagues[i]; ZChip(if (Prefs.isArabicUi) l.ar else l.en, lg == l) { lg = l } }
+                    val cur = com.smrh.zujaj.data.MatchRepo.teamOf(cfg)
+                    TeamPicker(cur) { t -> cfg = cfg.copy(text = t.encode()) }
+                    // the picked club's real fixtures, table and scorers, so the preview shows them
+                    LaunchedEffect(cur.src + cur.id) {
+                        val ok = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { com.smrh.zujaj.data.MatchRepo.refresh(ctx, cur) }.getOrDefault(false) or runCatching {
+                                val lg = cur.league
+                                com.smrh.zujaj.data.LeagueRepo.standings(lg, true); com.smrh.zujaj.data.LeagueRepo.scorers(lg, true); com.smrh.zujaj.data.LeagueRepo.round(lg, true)
+                                com.smrh.zujaj.data.MatchRepo.cached(cur)?.let { d -> (d.last.firstOrNull { it.live } ?: d.last.firstOrNull())?.let { m -> com.smrh.zujaj.data.LeagueRepo.events(lg, m.id, true) } }
+                                true
+                            }.getOrDefault(false)
+                        }
+                        if (ok) cfg = cfg.copy(counter = cfg.counter + 1)
                     }
-                    val list by produceState<List<com.smrh.zujaj.data.MatchRepo.Team>?>(null, lg) {
-                        value = null
-                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MR.teamsOf(lg) }
-                    }
-                    val ts = list
-                    if (ts == null) Text(tr("Loading the clubs…", "بنحمّل الفرق…"), color = Z.sub, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-                    else if (ts.isEmpty()) Text(tr("Couldn't load the clubs — check your connection", "معرفناش نحمّل الفرق — اتأكد من النت"), color = Z.sub, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-                    else androidx.compose.foundation.layout.FlowRow(
-                        Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ts.forEach { t -> ZChip(t.name(Prefs.isArabicUi), t.src == cur.src && t.id == cur.id) { cfg = cfg.copy(text = t.encode()) } }
-                    }
-                    Text(tr("Fixtures and scores update by themselves. Big leagues and cups show the live minute; the Egyptian league shows the next match and the last result.",
-                        "المواعيد والنتايج بتتحدّث لوحدها. الدوريات الكبيرة والبطولات بتظهر فيها الدقيقة والنتيجة مباشر، والدوري المصري بيظهر الماتش الجاي وآخر نتيجة."),
+                    Text(tr("Fixtures and scores update by themselves. Big leagues and cups show the live minute, the table and top scorers; the Egyptian league shows the next match and the last result.",
+                        "المواعيد والنتايج بتتحدّث لوحدها. الدوريات الكبيرة والبطولات فيها الدقيقة مباشر والجدول والهدافين، والدوري المصري فيه الماتش الجاي وآخر نتيجة."),
                         color = Z.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp))
                 }
                 val words = listOf(Feat.TEXT, Feat.TITLE, Feat.AUTHOR, Feat.ROTATE, Feat.VERSE, Feat.EVENT, Feat.GOAL, Feat.TARGET_DATE).any { it in f }

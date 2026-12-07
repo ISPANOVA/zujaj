@@ -217,7 +217,14 @@ fun importPhoto(ctx: Context, uri: Uri): String? = runCatching {
     ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
     var sample = 1
     while (o.outWidth / sample > 2400 || o.outHeight / sample > 2400) sample *= 2
-    val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+    // HEIC and other formats some phones save: let Android's own decoder try when the plain one can't
+    val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        ?: (if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
+                d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                val m = maxOf(info.size.width, info.size.height); if (m > 2400) d.setTargetSampleSize((m + 2399) / 2400)
+            }
+        }.getOrNull() else null) ?: return null
     // honour EXIF rotation
     val rot = runCatching {
         ctx.contentResolver.openInputStream(uri)?.use {

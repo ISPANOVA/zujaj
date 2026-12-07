@@ -1,0 +1,142 @@
+package com.smrh.zujaj.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * League-wide football data for the sport widgets: the table, top scorers, this round's fixtures and the
+ * goals & cards of a match. ESPN leagues only (the Egyptian league's free source has none of these).
+ */
+object LeagueRepo {
+    data class Row(val rank: Int, val team: String, val short: String, val logo: String, val played: Int, val gd: String, val pts: Int)
+    data class Scorer(val name: String, val team: String, val goals: Int, val assists: Int, val photo: String)
+    data class Event(val minute: String, val kind: String, val player: String, val team: String, val photo: String)
+
+    private fun get(u: String): JSONObject? = runCatching {
+        val c = URL(u).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000; c.readTimeout = 12_000
+        c.setRequestProperty("User-Agent", "Zujaj/1.0 (Android widgets)")
+        try { if (c.responseCode != 200) null else JSONObject(c.inputStream.bufferedReader().readText()) } finally { c.disconnect() }
+    }.getOrNull()
+
+    private fun cache(key: String, ttl: Long, fetch: () -> String?): String? {
+        val t = Prefs.getString(key + "_t").toLongOrNull() ?: 0L
+        val v = Prefs.getString(key)
+        if (v.isNotBlank() && System.currentTimeMillis() - t < ttl) return v
+        val n = runCatching { fetch() }.getOrNull()
+        if (!n.isNullOrBlank()) { Prefs.setString(key, n); Prefs.setString(key + "_t", System.currentTimeMillis().toString()); return n }
+        return v.ifBlank { null }
+    }
+    private fun cachedOnly(key: String) = Prefs.getString(key).ifBlank { null }
+
+    fun espn(league: String) = MatchRepo.leagues.any { it.slug == league && it.src == "espn" }
+    private fun headshot(id: String) = if (id.isBlank()) "" else "https://a.espncdn.com/i/headshots/soccer/players/full/$id.png"
+
+    // ------------------------------------------------------------------------------------------ table
+    fun standings(league: String, fetch: Boolean): List<Row> {
+        val key = "std_$league"
+        val s = if (fetch && espn(league)) cache(key, 3 * 3600_000L) {
+            val j = get("https://site.api.espn.com/apis/v2/sports/soccer/$league/standings") ?: return@cache null
+            // cups (Champions League phase) may nest groups; take every entry, ordered by rank
+            val out = JSONArray()
+            fun walk(o: JSONObject) {
+                o.optJSONObject("standings")?.optJSONArray("entries")?.let { en ->
+                    for (i in 0 until en.length()) {
+                        val e = en.getJSONObject(i); val t = e.getJSONObject("team")
+                        val st = e.getJSONArray("stats"); val m = HashMap<String, String>()
+                        for (k in 0 until st.length()) { val x = st.getJSONObject(k); m[x.optString("name")] = x.optString("displayValue") }
+                        out.put(JSONObject().put("r", m["rank"]?.toIntOrNull() ?: (i + 1)).put("n", t.optString("displayName")).put("a", t.optString("abbreviation"))
+                            .put("l", t.optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty())
+                            .put("p", m["gamesPlayed"]?.toIntOrNull() ?: 0).put("g", m["pointDifferential"] ?: "0").put("s", m["points"]?.toIntOrNull() ?: 0))
+                    }
+                }
+                o.optJSONArray("children")?.let { ch -> for (i in 0 until ch.length()) walk(ch.getJSONObject(i)) }
+            }
+            walk(j); out.toString()
+        } else cachedOnly(key)
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Row(it.getInt("r"), it.optString("n"), it.optString("a"), it.optString("l"), it.optInt("p"), it.optString("g"), it.optInt("s")) }.sortedBy { it.rank } }.getOrDefault(emptyList())
+    }
+
+    // ------------------------------------------------------------------------------------------ scorers
+    fun scorers(league: String, fetch: Boolean): List<Scorer> {
+        val key = "sco_$league"
+        val s = if (fetch && espn(league)) cache(key, 6 * 3600_000L) {
+            val j = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/statistics") ?: return@cache null
+            val goals = j.optJSONArray("stats")?.let { st -> (0 until st.length()).map { st.getJSONObject(it) }.firstOrNull { it.optString("name") == "goalsLeaders" } } ?: return@cache null
+            val ls = goals.getJSONArray("leaders"); val out = JSONArray()
+            for (i in 0 until minOf(10, ls.length())) {
+                val l = ls.getJSONObject(i); val a = l.getJSONObject("athlete")
+                val assists = Regex("A: (\\d+)").find(l.optString("shortDisplayValue"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                out.put(JSONObject().put("n", a.optString("shortName", a.optString("displayName"))).put("t", a.optJSONObject("team")?.optString("abbreviation") ?: l.optJSONObject("team")?.optString("abbreviation").orEmpty())
+                    .put("g", l.optInt("value")).put("a", assists).put("p", headshot(a.optString("id"))))
+            }
+            out.toString()
+        } else cachedOnly(key)
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Scorer(it.optString("n"), it.optString("t"), it.optInt("g"), it.optInt("a"), it.optString("p")) } }.getOrDefault(emptyList())
+    }
+
+    // ------------------------------------------------------------------------------------------ this round
+    fun round(league: String, fetch: Boolean): List<MatchRepo.Match> {
+        val key = "rnd_$league"
+        val s = if (fetch && espn(league)) cache(key, 20 * 60_000L) {
+            get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard")?.optJSONArray("events")?.toString()
+        } else cachedOnly(key)
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).mapNotNull { MatchRepo.parseEspnPublic(a.getJSONObject(it)) }.sortedBy { it.time } }.getOrDefault(emptyList())
+    }
+
+    // ------------------------------------------------------------------------------------------ goals & cards
+    fun events(league: String, eventId: String, fetch: Boolean): List<Event> {
+        if (eventId.isBlank()) return emptyList()
+        val key = "ev_$eventId"
+        val s = if (fetch && espn(league)) cache(key, 2 * 60_000L) {
+            val j = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/summary?event=$eventId") ?: return@cache null
+            val ke = j.optJSONArray("keyEvents") ?: return@cache null
+            val out = JSONArray()
+            for (i in 0 until ke.length()) {
+                val k = ke.getJSONObject(i); val type = k.optJSONObject("type")?.optString("text").orEmpty()
+                val kind = when { type.contains("Goal", true) || k.optBoolean("scoringPlay") -> "goal"; type.contains("Red", true) -> "red"; type.contains("Yellow", true) -> "yellow"; else -> continue }
+                val p = k.optJSONArray("participants")?.optJSONObject(0)?.optJSONObject("athlete")
+                out.put(JSONObject().put("m", k.optJSONObject("clock")?.optString("displayValue").orEmpty()).put("k", kind)
+                    .put("p", p?.optString("shortName", p.optString("displayName")).orEmpty()).put("t", k.optJSONObject("team")?.optString("abbreviation").orEmpty())
+                    .put("ph", headshot(p?.optString("id").orEmpty())))
+            }
+            out.toString()
+        } else cachedOnly(key)
+        return runCatching { val a = JSONArray(s ?: return emptyList()); (0 until a.length()).map { a.getJSONObject(it) }.map { Event(it.optString("m"), it.optString("k"), it.optString("p"), it.optString("t"), it.optString("ph")) } }.getOrDefault(emptyList())
+    }
+
+    /** Background refresh for every sport widget on the screen; true if something changed. */
+    fun refreshPlaced(ctx: Context): Boolean {
+        val cfgs = com.smrh.zujaj.widget.WidgetUpdater.allIds(ctx).mapNotNull { Prefs.widgetConfig(it) }.filter { it.styleId.startsWith("sport_") }
+        var any = false
+        for (c in cfgs) {
+            val t = MatchRepo.teamOf(c)
+            if (!espn(t.league)) continue
+            when {
+                c.styleId.contains("table") || c.styleId.contains("myteam") || c.styleId.contains("card") -> any = standings(t.league, true).isNotEmpty() || any
+            }
+            if (c.styleId.contains("scorers")) any = scorers(t.league, true).isNotEmpty() || any
+            if (c.styleId.contains("round")) any = round(t.league, true).isNotEmpty() || any
+            if (c.styleId.contains("events") || c.styleId.contains("card")) {
+                val m = MatchRepo.cached(t)?.let { d -> d.last.firstOrNull { it.live } ?: d.last.firstOrNull() }
+                if (m != null && m.id.isNotBlank()) any = events(t.league, m.id, true).isNotEmpty() || any
+            }
+        }
+        return any
+    }
+
+    @Volatile private var inFlight = false
+    fun kick(ctx: Context) {
+        if (inFlight) return
+        inFlight = true
+        Thread {
+            try {
+                MatchRepo.refreshPlaced(ctx)
+                if (refreshPlaced(ctx)) com.smrh.zujaj.widget.WidgetUpdater.updateWhere(ctx) { it.id.startsWith("sport_") || it.id.startsWith("match_") }
+            } finally { inFlight = false }
+        }.start()
+    }
+}
