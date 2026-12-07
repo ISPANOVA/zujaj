@@ -1,0 +1,40 @@
+package com.smrh.zujaj
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.test.core.app.ApplicationProvider
+import com.smrh.zujaj.catalog.NewCatalog
+import com.smrh.zujaj.data.Prefs
+import com.smrh.zujaj.model.Lang
+import com.smrh.zujaj.render.Renderer
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+
+/** v1.0.1's new widgets in Arabic and English, with sample data: nw_<id>_ar.png / nw_<id>_en.png. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = Application::class)
+class NewShotsTest {
+    @Test fun all() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        Prefs.init(ctx); Prefs.isPro = true
+        val out = File(System.getProperty("user.dir"), "build/previews").apply { mkdirs() }
+        val today = java.time.LocalDate.now().toEpochDay()
+        for (st in NewCatalog.styles) for (lang in listOf(Lang.AR, Lang.EN)) {
+            runCatching {
+                var cfg = st.defaultConfig().copy(language = lang)
+                if (st.id.startsWith("streak_")) cfg = cfg.copy(days = (0L..11L).map { today - it } + (14L..20L).map { today - it })
+                if (st.id.startsWith("couple_")) cfg = cfg.copy(title = if (lang == Lang.AR) "منة & سمير" else "Menna & Samir", targetMillis = System.currentTimeMillis() - 500L * 86400_000L)
+                if (st.id.startsWith("dhikr_")) cfg = cfg.copy(counter = 21)
+                val b = Renderer.render(ctx, cfg, st.shape.dw, st.shape.dh, false, density = 2f).bitmap
+                FileOutputStream(File(out, "nw_${st.id}_${lang.name.lowercase()}.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }.onFailure { e -> println("nw ${st.id}: $e") }
+        }
+    }
+}

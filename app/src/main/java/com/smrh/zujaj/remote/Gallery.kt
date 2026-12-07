@@ -22,10 +22,16 @@ object Gallery {
     }.getOrNull()?.takeIf { it.code.isNotBlank() && ShareDesign.decode(it.code) != null }
 
     /** Approved designs, most liked or newest first. */
-    suspend fun approved(byLikes: Boolean): List<Item> {
+    /** mode: 0 most loved this week (published in the last 7 days, by likes; then the rest), 1 most loved, 2 newest */
+    suspend fun approved(mode: Int): List<Item> {
         // filter-only query (no composite index to set up); sorted here
         val all = col().whereEqualTo("status", "approved").limit(300).get().await().documents.mapNotNull { item(it) }
-        return if (byLikes) all.sortedWith(compareByDescending<Item> { it.likes }.thenByDescending { it.createdAt }) else all.sortedByDescending { it.createdAt }
+        val byLikes = compareByDescending<Item> { it.likes }.thenByDescending { it.createdAt }
+        return when (mode) {
+            0 -> { val wk = System.currentTimeMillis() - 7 * 86400_000L; all.filter { it.createdAt >= wk }.sortedWith(byLikes) + all.filter { it.createdAt < wk }.sortedWith(byLikes) }
+            1 -> all.sortedWith(byLikes)
+            else -> all.sortedByDescending { it.createdAt }
+        }
     }
 
     /** Admin only (rules enforce it). */

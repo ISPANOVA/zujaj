@@ -606,6 +606,7 @@ fun DiscoverTab(nav: Nav) {
         }
         if (!pro && Prefs.getString("merged_seen") != "1") item(key = "merged") { MergedBanner(gut, onClose = { Prefs.setString("merged_seen", "1") }) { nav.go(Screen.Paywall) } }
         if (com.smrh.zujaj.remote.Flags.freeNow(flags)) item(key = "free") { FreeBanner(flags.freeUntil, gut) }
+        if (!pro) item(key = "streak") { StreakCard(gut) }
         if (starter.isNotEmpty()) item(key = "starter") { StarterCard(starter, gut, nav) { starterOff = true } }
         if (flags.notice.isNotBlank() && !flags.noticeOnce) item(key = "notice") {
             Text(flags.notice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp)
@@ -1193,6 +1194,34 @@ private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, 
                     Text(tr("Subscribe now", "اشترك الآن"), color = Color(0xFF1A140A), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
             }
+        }
+    }
+}
+
+
+/** "Come back 7 days in a row" — days so far, or the gift's time left. */
+@Composable
+private fun StreakCard(gut: androidx.compose.ui.unit.Dp) {
+    val gift = com.smrh.zujaj.data.StreakGift
+    val on = gift.active(); val n = gift.streak()
+    val accent = LocalAccent.current
+    Row(Modifier.padding(horizontal = gut, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x33FF7A2F), Color(0x14FFD166))))
+        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("🔥", fontSize = 24.sp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            if (on) {
+                val h = ((gift.until() - System.currentTimeMillis()) / 3600_000L).coerceAtLeast(0)
+                Text(tr("Pro is open for you", "البرو مفتوح ليك"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
+                Text(tr("Every Pro widget, $h more hours", "كل ويدجت البرو، فاضل ${h} ساعة"), fontSize = 12.sp, color = Z.sub)
+            } else {
+                Text(tr("Day $n of ${gift.GOAL}", "يوم ${n} من ${gift.GOAL}"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
+                Text(tr("Open Zujaj 7 days in a row → all Pro widgets free for 24 h", "افتح زجاج ٧ أيام ورا بعض ← كل ويدجت البرو ببلاش ٢٤ ساعة"), fontSize = 12.sp, color = Z.sub)
+            }
+        }
+        if (!on) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(gift.GOAL) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i < n) Color(0xFFFF7A2F) else Z.line)) }
         }
     }
 }

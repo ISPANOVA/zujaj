@@ -62,6 +62,7 @@ object Renderer {
         runCatching {
             if (mode != LiveFx.FX_ONLY) style.draw(rc)
             if (mode != LiveFx.BASE) style.fx?.invoke(rc, LiveFx.phase.get() ?: 0f)
+            if (mode != LiveFx.FX_ONLY) runCatching { Seasons.decorate(rc) }
         }.onFailure { e ->
             rc.text("⚠ ${e.javaClass.simpleName}", rc.w / 2, rc.h / 2, 12 * rc.u, Color.WHITE, F.SANS, Paint.Align.CENTER)
         }

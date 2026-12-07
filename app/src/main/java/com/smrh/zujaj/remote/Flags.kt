@@ -165,12 +165,14 @@ object Flags {
     /** "Everything free" is on and its timer (if any) hasn't run out. */
     fun freeNow(f: CatalogFlags = _flags.value) = f.freeAll && (f.freeUntil == 0L || System.currentTimeMillis() < f.freeUntil)
 
-    fun isNew(s: WidgetStyle): Boolean = _flags.value.fresh?.contains(s.id) ?: s.isNew
+    /** v1.0.1's widgets always carry NEW; the rest follow the control panel's list. */
+    private val newIds by lazy { com.smrh.zujaj.catalog.NewCatalog.styles.map { it.id }.toSet() }
+    fun isNew(s: WidgetStyle): Boolean = s.id in newIds || (_flags.value.fresh?.contains(s.id) ?: s.isNew)
     fun isHidden(s: WidgetStyle): Boolean = _flags.value.hidden.contains(s.id)
 
     fun visible(): List<WidgetStyle> = Catalog.all.filterNot { isHidden(it) }
 
-    fun locked(s: WidgetStyle): Boolean = isPro(s) && !Prefs.isPro && !com.smrh.zujaj.ads.AdUnlock.open(s.id)
+    fun locked(s: WidgetStyle): Boolean = isPro(s) && !Prefs.isPro && !com.smrh.zujaj.ads.AdUnlock.open(s.id) && !com.smrh.zujaj.data.StreakGift.active()
 
     /** Admin: the home page's "Most added" row. */
     suspend fun setTop(ids: List<String>) { doc().update("top", ids).await() }

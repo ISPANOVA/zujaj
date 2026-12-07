@@ -322,6 +322,12 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     }
                 }
                 Divider()
+                SwitchRow(tr("Season dress", "زينة المواسم تلقائي"), Prefs.getString("auto_season", "1") == "1",
+                    sub = tr("Ramadan, Eid, the Mawlid and Fridays add a small touch to every widget", "رمضان والعيد والمولد والجمعة بيضيفوا لمسة صغيرة لكل الويدجت"),
+                    icon = Icons.Rounded.AutoAwesome, iconColor = orange) {
+                    Prefs.setString("auto_season", if (it) "1" else "0"); WidgetUpdater.updateAll(ctx)
+                }
+                Divider()
                 SwitchRow(tr("Vibrate on touch", "اهتزاز خفيف مع اللمس"), Prefs.getString("haptics", "1") == "1", icon = Icons.Rounded.Vibration, iconColor = orange) {
                     Prefs.setString("haptics", if (it) "1" else "0")
                 }

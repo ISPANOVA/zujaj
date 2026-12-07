@@ -31,7 +31,7 @@ jobs:
 
       - name: Render previews (Robolectric)
         id: previews
-        if: contains(github.event.head_commit.message, '[previews]') || contains(github.event.head_commit.message, '[tests]') || contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[store]') || contains(github.event.head_commit.message, '[resize]') || contains(github.event.head_commit.message, '[depth]')
+        if: contains(github.event.head_commit.message, '[previews]') || contains(github.event.head_commit.message, '[tests]') || contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[store]') || contains(github.event.head_commit.message, '[resize]') || contains(github.event.head_commit.message, '[depth]') || contains(github.event.head_commit.message, '[newshots]')
         continue-on-error: true
         env:
           MSG: ${{ github.event.head_commit.message }}
@@ -45,6 +45,7 @@ jobs:
           case "$MSG" in *"[frames]"*) list="LiveFramesTest"; limit=10m; dumpAt=580;; esac
           case "$MSG" in *"[resize]"*) list="ResizeShotsTest"; limit=14m; dumpAt=800;; esac
           case "$MSG" in *"[depth]"*) list="DepthShotsTest"; limit=14m; dumpAt=800;; esac
+          case "$MSG" in *"[newshots]"*) list="NewShotsTest"; limit=10m; dumpAt=560;; esac
           case "$MSG" in *"[store]"*) list="StoreShotsTest"; limit=14m; dumpAt=800;; esac
           case "$MSG" in *"[tests]"*) list="WidgetTapTest BackScrollTest NavTest"; limit=7m; dumpAt=380;; esac
           for t in $list; do
@@ -87,8 +88,8 @@ jobs:
       - name: Prepare release files
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/release/*.apk "release/Zujaj-1.0.0-build${{ github.run_number }}.apk"
-          if [ -n "$ZUJAJ_KEYSTORE_FILE" ]; then cp app/build/outputs/bundle/release/*.aab "release/Zujaj-1.0.0-build${{ github.run_number }}-GooglePlay.aab"; fi
+          cp app/build/outputs/apk/release/*.apk "release/Zujaj-1.0.1-build${{ github.run_number }}.apk"
+          if [ -n "$ZUJAJ_KEYSTORE_FILE" ]; then cp app/build/outputs/bundle/release/*.aab "release/Zujaj-1.0.1-build${{ github.run_number }}-GooglePlay.aab"; fi
 
       - name: Create GitHub Release (APK for testing)
         uses: softprops/action-gh-release@v2

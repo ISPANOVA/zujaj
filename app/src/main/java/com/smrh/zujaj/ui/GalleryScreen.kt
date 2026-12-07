@@ -44,19 +44,19 @@ import kotlinx.coroutines.launch
 fun GalleryScreen(nav: Nav) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var byLikes by rememberSaveable { mutableStateOf(true) }
+    var mode by rememberSaveable { mutableIntStateOf(0) }
     var items by remember { mutableStateOf<List<Gallery.Item>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
-    LaunchedEffect(byLikes, reload) {
+    LaunchedEffect(mode, reload) {
         failed = false; items = null
-        runCatching { Gallery.approved(byLikes) }.onSuccess { items = it }.onFailure { failed = true }
+        runCatching { Gallery.approved(mode) }.onSuccess { items = it }.onFailure { failed = true }
     }
     val pane = LocalPaneWidth.current
     val gut = Sp.gutter(pane)
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("Community designs", "تصاميم الناس"), { nav.back() })
-        Segmented(listOf(tr("Most loved", "الأكتر حبًا"), tr("Newest", "الأحدث")), if (byLikes) 0 else 1, Modifier.padding(horizontal = gut, vertical = 4.dp)) { byLikes = it == 0 }
+        Segmented(listOf(tr("Top this week", "الأكتر الأسبوع ده"), tr("Most loved", "الأكتر حبًا"), tr("Newest", "الأحدث")), mode, Modifier.padding(horizontal = gut, vertical = 4.dp)) { mode = it }
         // one snapshot per frame: switching tabs clears the list while the grid may still be drawing the old one
         val shown = items
         when {

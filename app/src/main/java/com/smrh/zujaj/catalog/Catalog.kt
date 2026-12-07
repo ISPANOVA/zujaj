@@ -71,7 +71,7 @@ enum class Cat(val en: String, val ar: String, val tags: String = "") {
 }
 
 /** Extra editor controls a style needs (beyond the common ones). */
-enum class Feat { ROTATE, VERSE, EVENT, HUB, COLOR2, ACCENT, SIZE2, CALENDAR, HOUR24, SECONDS, TITLE, TEXT, AUTHOR, TARGET_DATE, GOAL, APPS, CONTACTS, PHOTOS, CITIES, GAP }
+enum class Feat { TEAM, ROTATE, VERSE, EVENT, HUB, COLOR2, ACCENT, SIZE2, CALENDAR, HOUR24, SECONDS, TITLE, TEXT, AUTHOR, TARGET_DATE, GOAL, APPS, CONTACTS, PHOTOS, CITIES, GAP }
 
 /** What makes a widget need refreshing. */
 enum class Upd { DAILY, PRAYER, WEATHER, MEDIA, SYSTEM, PHOTO, NONE }
@@ -143,7 +143,7 @@ object Catalog {
     private fun glass(c: WidgetConfig) = c.copy(fill = Fill.GLASS, texture = Texture.OFF)
     private fun aurora(c: WidgetConfig) = c.copy(fill = Fill.AURORA, bgColor = 0xFF0E0E16.toInt(), bgColor2 = 0xFF4C3BCF.toInt(), accent = 0xFFE8478B.toInt())
 
-    val all: List<WidgetStyle> = LiveCatalog.styles + listOf(
+    val all: List<WidgetStyle> = NewCatalog.styles + LiveCatalog.styles + listOf(
         // ------------------------------------------------------------------ CLOCK
         WidgetStyle("clock_dots", Cat.CLOCK, "Clock Dots", "ساعة النقاط", S, popular = true, feats = clockF, upd = none) { ClockR.dots(it) },
         WidgetStyle("clock_fill", Cat.CLOCK, "Clock Fill", "ساعة ممتلئة", S, feats = clockF, upd = none) { ClockR.fill(it) },

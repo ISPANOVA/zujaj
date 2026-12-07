@@ -353,7 +353,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                     Column(mod) {
             // Tabs follow what people want to do, in that order: put my stuff in it → colour it → its card →
             // the text. Each tab shows the everyday controls; rarer ones sit under "More …" lines.
-            val hasContent = listOf(Feat.PHOTOS, Feat.APPS, Feat.CONTACTS, Feat.CITIES, Feat.TEXT, Feat.TITLE, Feat.AUTHOR, Feat.GOAL,
+            val hasContent = listOf(Feat.TEAM, Feat.PHOTOS, Feat.APPS, Feat.CONTACTS, Feat.CITIES, Feat.TEXT, Feat.TITLE, Feat.AUTHOR, Feat.GOAL,
                 Feat.TARGET_DATE, Feat.ROTATE, Feat.VERSE, Feat.EVENT).any { it in f }
             val keys = (if (hasContent) listOf("content") else emptyList()) + listOf("colors", "card", "text")
             val labels = keys.map { when (it) { "content" -> tr("Content", "المحتوى"); "colors" -> tr("Colours", "الألوان"); "card" -> tr("Background", "الخلفية"); else -> tr("Text", "النص") } }
@@ -420,6 +420,14 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                         if (cfg.cities.isNotEmpty()) { Divider(); RowBase(tr("Clear cities", "مسح المدن"), onClick = { cfg = cfg.copy(cities = emptyList()) }) {} }
                     }
                 }
+                if (Feat.TEAM in f) Section(tr("Your team", "فريقك")) {
+                    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val ts = com.smrh.zujaj.data.MatchRepo.teams
+                        items(ts.size) { i -> ZChip(if (Prefs.isArabicUi) ts[i].ar else ts[i].en, cfg.variant == i) { cfg = cfg.copy(variant = i) } }
+                    }
+                    Text(tr("Fixtures and live scores update by themselves. Egyptian clubs show their African matches.", "المواعيد والنتايج بتتحدّث لوحدها. الأندية المصرية بتظهر ماتشاتها الأفريقية."),
+                        color = Z.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp))
+                }
                 val words = listOf(Feat.TEXT, Feat.TITLE, Feat.AUTHOR, Feat.ROTATE, Feat.VERSE, Feat.EVENT, Feat.GOAL, Feat.TARGET_DATE).any { it in f }
                 if (words) Section(tr("What it says", "الكلام والمحتوى")) {
                     if (Feat.EVENT in f) {
@@ -456,11 +464,21 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                         )) { cfg = cfg.copy(variant = it) }
                         if (cfg.variant == 2) { Divider(); TextInput(tr("Your words", "كلامك"), cfg.text, single = false) { cfg = cfg.copy(text = it) } }
                     }
-                    if (Feat.TITLE in f && Feat.EVENT !in f) TextInput(tr("Title", "العنوان"), cfg.title) { cfg = cfg.copy(title = it) }
+                    if (style.id.startsWith("streak_")) {
+                        ChoiceRow(tr("Challenge", "التحدّي"), cfg.variant, listOf(
+                            0 to tr("Anything", "أي عادة"), 1 to tr("Quran", "القرآن"), 2 to tr("Workout", "التمرين"),
+                            3 to tr("Water", "المية"), 4 to tr("Walking", "المشي"), 5 to tr("Reading", "القراءة"),
+                        )) { cfg = cfg.copy(variant = it) }
+                        Divider()
+                    }
+                    if (Feat.TITLE in f && Feat.EVENT !in f) TextInput(if (style.id.startsWith("couple_")) tr("Your names (e.g. Menna & Samir)", "أساميكم (مثلًا: منة & سمير)") else tr("Title", "العنوان"), cfg.title) { cfg = cfg.copy(title = it) }
                     if (Feat.TEXT in f && Feat.ROTATE !in f && Feat.VERSE !in f) TextInput(tr("Text", "النص"), cfg.text, single = false) { cfg = cfg.copy(text = it) }
                     if (Feat.AUTHOR in f) TextInput(tr("Author", "الكاتب"), cfg.author) { cfg = cfg.copy(author = it) }
                     if (Feat.GOAL in f) {
-                        if (style.id.startsWith("quran")) {
+                        if (style.id.startsWith("streak_")) {
+                            ChoiceRow(tr("Goal (days)", "الهدف (أيام)"), cfg.goal, listOf(7 to "7", 21 to "21", 30 to "30", 40 to "40", 100 to "100", 365 to "365")) { cfg = cfg.copy(goal = it) }
+                            Divider(); RowBase(tr("Start over", "ابدأ من الأول"), sub = cfg.days.size.toString(), onClick = { cfg = cfg.copy(days = emptyList()) }) {}
+                        } else if (style.id.startsWith("quran")) {
                             // daily wird: pages or juz' a day; the widget shows how many days are left to finish
                             ChoiceRow(tr("Daily wird", "الورد اليومي"), cfg.goal, listOf(
                                 5 to tr("5 pages", "5 صفحات"), 10 to tr("10 pages", "10 صفحات"), 20 to tr("1 juz' (30 days)", "جزء (ختمة في شهر)"),
@@ -477,7 +495,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                     if (Feat.TARGET_DATE in f) {
                         Divider()
                         val label = if (cfg.targetMillis > 0) SimpleDateFormat("d MMM yyyy · HH:mm", java.util.Locale.getDefault()).format(Date(cfg.targetMillis)) else tr("Pick a date", "اختار تاريخ")
-                        RowBase(tr("Target date", "التاريخ المستهدف"), sub = label, onClick = { pickDateTime(ctx, cfg.targetMillis) { cfg = cfg.copy(targetMillis = it) } }) {}
+                        RowBase(if (style.id.startsWith("couple_")) tr("The day it all began", "تاريخ بدايتكم") else tr("Target date", "التاريخ المستهدف"), sub = label, onClick = { pickDateTime(ctx, cfg.targetMillis) { cfg = cfg.copy(targetMillis = it) } }) {}
                     }
                 }
                 Section(tr("When tapped", "لما تضغط عليها")) {

@@ -229,6 +229,11 @@ open class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 7 days in a row → every Pro widget free for a day
+        if (com.smrh.zujaj.data.StreakGift.visit()) {
+            android.widget.Toast.makeText(this, tr("🔥 7 days in a row! Every Pro widget is yours for 24 hours", "🔥 ٧ أيام ورا بعض! كل ويدجت البرو مفتوحة ليك ٢٤ ساعة"), android.widget.Toast.LENGTH_LONG).show()
+            com.smrh.zujaj.widget.WidgetUpdater.updateAll(this)
+        }
         // the rating sheet, a few seconds in, never over the "added" sheet or another dialog
         window.decorView.postDelayed({
             if (!isFinishing && com.smrh.zujaj.widget.WidgetEvents.added.value == null && ::nav.isInitialized && nav.top is Screen.Home) ReviewAsk.maybeAsk(this)
