@@ -190,7 +190,7 @@ object MatchRepo {
                     m[id] = Team("tsdb", l.slug, id, e.optString("str${side}Team"), "", 0xFF444444.toInt(), e.optString("str${side}TeamBadge"))
                 }
             }
-            if (m.size >= 12) break
+            if (m.size >= 22) break
         }
         // the big three are always there, even if the season list is short
         teams.filter { it.league == l.slug }.forEach { if (it.id !in m) m[it.id] = it }
