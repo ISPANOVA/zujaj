@@ -1,6 +1,7 @@
 package com.smrh.zujaj.render
 
 import android.graphics.*
+import com.smrh.zujaj.data.Calendars
 import com.smrh.zujaj.data.MatchRepo
 import com.smrh.zujaj.data.PrayerRepo
 import com.smrh.zujaj.render.RenderCtx.Companion.withAlpha
@@ -437,7 +438,7 @@ object MatchR {
         else -> r.n(java.text.SimpleDateFormat(if (r.cfg.hour24) "HH:mm" else "h:mm", java.util.Locale.US).format(java.util.Date(m.time))) to kickoff(r, m).substringBefore(" · ")
     }
     private fun liveDot(r: RenderCtx, x: Float, y: Float) = r.canvas.drawCircle(x, y, 3.5f * r.u, r.fillPaint(0xFFFF3B30.toInt()))
-    private fun empty(r: RenderCtx) = r.text(r.t("No matches yet", "مفيش ماتشات لسه"), r.w / 2, r.h / 2, 11 * r.u, r.c2, r.sansBold, Paint.Align.CENTER)
+    private fun empty(r: RenderCtx) { r.text(r.t("No matches yet", "مفيش ماتشات لسه"), r.w / 2, r.h / 2, 11 * r.u, r.c2, r.sansBold, Paint.Align.CENTER) }
 
     private fun ordered(r: RenderCtx, m: MatchRepo.Match) = if (r.ar) m.away to m.home else m.home to m.away
 
