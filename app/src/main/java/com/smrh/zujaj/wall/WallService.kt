@@ -39,6 +39,8 @@ class WallService : WallpaperService() {
         private var tx = 0f; private var ty = 0f   // smoothed tilt, -1..1
         private var listening = false
         private var animStart = 0L
+        private var lastTilt = 0L
+        private var gpu = true
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
         private val tick = object : Runnable {
@@ -96,7 +98,9 @@ class WallService : WallpaperService() {
             val ny = ((e.values[1] / 9.81f) - 0.6f).coerceIn(-1f, 1f)
             val ox = tx; val oy = ty
             tx += (nx - tx) * 0.12f; ty += (ny - ty) * 0.12f
-            if (kotlin.math.abs(tx - ox) + kotlin.math.abs(ty - oy) > 0.002f) draw()
+            // at most ~30 pictures a second: the sensor reports faster than that, and drawing each one froze slow phones
+            val now = SystemClock.uptimeMillis()
+            if (now - lastTilt >= 33 && kotlin.math.abs(tx - ox) + kotlin.math.abs(ty - oy) > 0.002f) { lastTilt = now; draw() }
         }
 
         private fun draw() {
@@ -120,7 +124,9 @@ class WallService : WallpaperService() {
                 if (d.parallax > 0) startSensor() else stopSensor()
             }
             val p = parts ?: return
-            val c = runCatching { holder.lockCanvas() }.getOrNull() ?: return
+            // the GPU moves the full-screen layers; the software canvas (hundreds of ms a frame on slow phones) is only a fallback
+            val c = (if (gpu) runCatching { holder.lockHardwareCanvas() }.getOrElse { gpu = false; null } else null)
+                ?: runCatching { holder.lockCanvas() }.getOrNull() ?: return
             try { paint(c, p, d, W, H) } finally { holder.unlockCanvasAndPost(c) }
         }
 

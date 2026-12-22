@@ -157,6 +157,9 @@ open class MainActivity : ComponentActivity() {
         // system splash: shown only while the first frame is prepared (no artificial delay), then the logo
         // shrinks and fades into the app
         val splash = installSplashScreen()
+        // before Android 12 the library inflates its own splash view, which needs the starting theme: the widget-settings
+        // screen has none and crashed here. The fade is only polish, so it must never stop the app from opening.
+        runCatching {
         splash.setOnExitAnimationListener { v: androidx.core.splashscreen.SplashScreenViewProvider ->
             // When the app is opened from a widget (or a warm start), Android shows the splash WITHOUT an
             // icon, and asking for the icon then throws. Everything here is optional polish, so it must
@@ -166,6 +169,7 @@ open class MainActivity : ComponentActivity() {
                 runCatching { v.iconView }.getOrNull()?.animate()?.scaleX(0.82f)?.scaleY(0.82f)?.setDuration(260)
                     ?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))?.start()
             }.onFailure { runCatching { v.remove() } }
+        }
         }
         Prefs.init(this)
         appCtx = applicationContext
