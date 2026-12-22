@@ -87,6 +87,7 @@ class LiveScoreTest {
     /** With no match on, nothing keeps polling: the next look is just before the next kick-off. */
     @Test fun quietBetweenMatches() {
         Prefs.init(ctx)
+        runCatching { androidx.work.WorkManager.initialize(ctx, androidx.work.Configuration.Builder().build()) }
         val t = MatchRepo.teams[10]; MatchRepo.refresh(ctx, t)
         val m = AppWidgetManager.getInstance(ctx)
         val id = Shadows.shadowOf(m).createWidget(WideProvider::class.java, R.layout.widget_root)

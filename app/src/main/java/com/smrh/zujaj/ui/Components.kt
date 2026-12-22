@@ -240,6 +240,7 @@ fun Segmented(items: List<String>, selected: Int, modifier: Modifier = Modifier,
     ) {
         items.forEachIndexed { i, label ->
             val sel = i == selected
+            var shrink by remember(label) { mutableStateOf(1f) }
             val segBg by animateColorAsState(if (sel) accent else Color.Transparent, Motion.color(), label = "seg")
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(Rad.m - 4.dp))
@@ -247,7 +248,10 @@ fun Segmented(items: List<String>, selected: Int, modifier: Modifier = Modifier,
                     .selectable(sel, role = Role.Tab) { if (i != selected) Haptics.tick(ctx); onSelect(i) }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (sel) Color(0xFF14110A) else Z.sub, style = MaterialTheme.typography.labelLarge, maxLines = 2, lineHeight = 18.sp,
+                Text(label, color = if (sel) Color(0xFF14110A) else Z.sub, style = MaterialTheme.typography.labelLarge, lineHeight = 18.sp,
+                    // a single word is never broken in two: it gets smaller until it fits (large text settings)
+                    fontSize = MaterialTheme.typography.labelLarge.fontSize * shrink, softWrap = ' ' in label, maxLines = if (' ' in label) 2 else 1,
+                    onTextLayout = { if (it.hasVisualOverflow && shrink > 0.62f) shrink *= 0.93f },
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
         }

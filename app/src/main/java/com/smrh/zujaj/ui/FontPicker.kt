@@ -73,7 +73,7 @@ fun ClockFontGrid(cfg: WidgetConfig, onChange: (WidgetConfig) -> Unit, onPro: ()
                     val sel = f == current
                     val locked = f != null && f.pro && !Prefs.isPro
                     Box(
-                        Modifier.weight(1f).height(78.dp).clip(RoundedCornerShape(16.dp))
+                        Modifier.weight(1f).height((78 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).dp).clip(RoundedCornerShape(16.dp))
                             .background(if (sel) accent.copy(alpha = 0.14f) else Color(0x0DFFFFFF))
                             .border(1.5.dp, if (sel) accent else Color(0x12FFFFFF), RoundedCornerShape(16.dp))
                             .clickable { if (locked) onPro() else onChange(cfg.copy(font = f?.name ?: "")) },

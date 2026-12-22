@@ -29,8 +29,8 @@ object MatchRepo {
         val done get() = state == "post"
     }
     data class Data(val team: Team, val next: Match?, val last: List<Match>, val updated: Long) {
-        /** the match on now, else the next one, else the last result */
-        val focus: Match? get() = (last.firstOrNull { it.live } ?: next ?: last.firstOrNull())
+        /** the match on now, the final score until 8 hours after kick-off, then the next one, else the last result */
+        val focus: Match? get() = last.firstOrNull { it.live } ?: last.firstOrNull { it.done && LiveScores.now() - it.time < 8 * 3600_000L } ?: next ?: last.firstOrNull()
     }
 
     val leagues = listOf(

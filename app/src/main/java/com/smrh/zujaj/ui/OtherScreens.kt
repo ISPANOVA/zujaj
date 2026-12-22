@@ -257,7 +257,7 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                 Text(if (isPro) tr("Every widget is yours — thank you!", "كل الويدجت بتاعتك — شكراً ليك!") else tr("All widgets, no ads, every new design", "كل الويدجت، من غير إعلانات، وكل تصميم جديد"),
                     color = Z.sub, fontSize = 13.sp)
             }
-            if (!isPro) Text(tr("See plans", "شوف الخطط"), color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            if (!isPro) Text(tr("See plans", "شوف الخطط"), modifier = Modifier.padding(start = 12.dp), color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Z.sub)
         }
     }
