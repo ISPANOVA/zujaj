@@ -2,6 +2,9 @@
 
 package com.smrh.zujaj.ui
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -206,8 +209,11 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
     var appliedOnce by remember { mutableStateOf(false) }
     val actForAd = ctx as? Activity
     // no full-screen ad after adding a widget (it came at the happiest moment and drove people away)
-    if (askExact) ZDialog(Icons.Rounded.Schedule, tr("Keep the clock exact", "خلّي الساعة مظبوطة بالثانية"),
-        tr("Allow \"Alarms & reminders\" so this widget changes right on the minute, together with your phone's clock.",
+    val sport = style.cat == com.smrh.zujaj.catalog.Cat.SPORT
+    if (askExact) ZDialog(Icons.Rounded.Schedule, if (sport) tr("Live scores, on time", "النتيجة أول بأول") else tr("Keep the clock exact", "خلّي الساعة مظبوطة بالثانية"),
+        if (sport) tr("Allow \"Alarms & reminders\" so the score updates by itself every half minute during the match.",
+            "اسمح بـ «المنبهات والتذكيرات» عشان النتيجة تتحدّث لوحدها كل نص دقيقة وقت الماتش.")
+        else tr("Allow \"Alarms & reminders\" so this widget changes right on the minute, together with your phone's clock.",
             "اسمح بـ «المنبهات والتذكيرات» عشان الويدجت دي تتغير مع ساعة التليفون بالظبط من غير تأخير."),
         onDismiss = { askExact = false; Prefs.setString("exact_asked", "1") }) {
         PrimaryButton(tr("Allow", "اسمح"), Modifier.fillMaxWidth()) { askExact = false; Prefs.setString("exact_asked", "1"); com.smrh.zujaj.widget.Scheduler.askExact(ctx) }
@@ -264,13 +270,14 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                         Prefs.saveWidgetConfig(s.widgetId, cfg); cleanJson = cfg.toJson()
                         WidgetUpdater.update(ctx, s.widgetId)
                         if (cfg.cities.isNotEmpty()) Scheduler.refreshNow(ctx)
+                        if (sport) Scheduler.liveTick(ctx)
                         if (s.configure) (ctx as? MainActivity)?.finishConfigure(s.widgetId)
                         else { Toast.makeText(ctx, tr("Saved ✓", "اتحفظ ✓"), Toast.LENGTH_SHORT).show(); if (!nav.back()) (ctx as? Activity)?.finish() }
                     }
                     else -> {
                         Haptics.success(ctx); pin(ctx, cfg, style.shape)
                         appliedOnce = true; cleanJson = cfg.toJson()
-                        if (style.bakeTime(cfg) && !com.smrh.zujaj.widget.Scheduler.exactAllowed(ctx) && Prefs.getString("exact_asked") != "1") askExact = true
+                        if ((style.bakeTime(cfg) || sport) && !com.smrh.zujaj.widget.Scheduler.exactAllowed(ctx) && Prefs.getString("exact_asked") != "1") askExact = true
                     }
                 }
             }
@@ -283,11 +290,14 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(style.name(ar), tryLeave) {
+                // shown once there is something to undo: before that they only squeezed the title
+                if (undo.isNotEmpty() || redo.isNotEmpty() || cfg != committed) {
                 IconButton(onClick = { doUndo() }, enabled = undo.isNotEmpty() || cfg != committed) {
                     Icon(Icons.AutoMirrored.Rounded.Undo, tr("Undo", "تراجع"), tint = if (undo.isNotEmpty() || cfg != committed) Z.text else Z.sub.copy(alpha = 0.4f))
                 }
                 IconButton(onClick = { doRedo() }, enabled = redo.isNotEmpty()) {
                     Icon(Icons.AutoMirrored.Rounded.Redo, tr("Redo", "إعادة"), tint = if (redo.isNotEmpty()) Z.text else Z.sub.copy(alpha = 0.4f))
+                }
                 }
                 val accentArgb = LocalAccent.current.let { android.graphics.Color.argb(255, (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()) }
                 Box {
@@ -338,21 +348,12 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                 Modifier.fillMaxWidth().offset(y = (-36).dp), horizontalArrangement = Arrangement.Center,
             ) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Z.surface.copy(alpha = 0.92f)).border(1.dp, Z.line, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.clip(RoundedCornerShape(50)).background(Z.surface.copy(alpha = 0.92f)).border(1.dp, Z.line, RoundedCornerShape(50)).padding(horizontal = 4.dp),
                 ) {
                     // "my wallpaper": its colours (Android shares them without any permission)
-                    if (wallBrush != null) Box(
-                        Modifier.size(22.dp).clip(CircleShape).background(wallBrush)
-                            .border(2.dp, if (stage == 99) Color.White else Z.tint(0.15f), CircleShape)
-                            .clickable { Haptics.tick(ctx); stage = 99 }, contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Rounded.Wallpaper, tr("My wallpaper", "خلفيتي"), tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(12.dp)) }
+                    if (wallBrush != null) StageDot(wallBrush, stage == 99, tr("My wallpaper", "خلفيتي"), Icons.Rounded.Wallpaper) { Haptics.tick(ctx); stage = 99 }
                     repeat(Backdrops.count) { i ->
-                        Box(
-                            Modifier.size(22.dp).clip(CircleShape).background(Backdrops.brush(i))
-                                .border(2.dp, if (i == stage) Color.White else Z.tint(0.15f), CircleShape)
-                                .clickable { stage = i }
-                        )
+                        StageDot(Backdrops.brush(i), i == stage, tr("Preview background ${i + 1}", "خلفية المعاينة ${i + 1}")) { stage = i }
                     }
                 }
             }
@@ -826,7 +827,7 @@ private fun AdPill(id: String, ver: Int, modifier: Modifier) {
             Spacer(Modifier.width(8.dp))
             Column {
                 Text(tr("Free · $done/$need ads", "ببلاش · $done/$need إعلانات"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Z.text, maxLines = 1)
-                Text(tr("${U.days()} days, this widget", "${U.days()} أيام للويدجت دي"), fontSize = 11.sp, color = Z.sub, maxLines = 1)
+                Text(tr("${U.days()} days, this widget", "${U.days()} أيام للويدجت دي"), fontSize = 12.sp, color = Z.sub, maxLines = 1)
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 22.dp, vertical = 5.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(50)).background(Z.tint(0.15f))) {
@@ -845,3 +846,15 @@ fun phoneCorner(ctx: android.content.Context): Int? = if (android.os.Build.VERSI
     val px = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
     (px / ctx.resources.displayMetrics.density).toInt().takeIf { it in 1..60 }
 }.getOrNull()
+
+/** A backdrop choice under the preview: a small dot in a finger-sized (40×44) area. */
+@Composable
+private fun StageDot(brush: Brush, on: Boolean, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp, 44.dp).clip(RoundedCornerShape(50))
+        .selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(brush).border(2.dp, if (on) Color.White else Z.tint(0.15f), CircleShape), contentAlignment = Alignment.Center) {
+            if (icon != null) Icon(icon, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(12.dp))
+        }
+    }
+}

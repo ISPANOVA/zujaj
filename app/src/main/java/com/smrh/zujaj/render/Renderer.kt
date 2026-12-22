@@ -64,6 +64,7 @@ object Renderer {
             if (mode != LiveFx.BASE) style.fx?.invoke(rc, LiveFx.phase.get() ?: 0f)
             if (mode != LiveFx.FX_ONLY) runCatching { Seasons.decorate(rc) }
         }.onFailure { e ->
+            lastError = "${style.id}: $e"
             rc.text("⚠ ${e.javaClass.simpleName}", rc.w / 2, rc.h / 2, 12 * rc.u, Color.WHITE, F.SANS, Paint.Align.CENTER)
         }
         rc.canvas.restoreToCount(save)
@@ -73,6 +74,9 @@ object Renderer {
 
     private fun fit(sw: Float, sh: Float, w: Float, h: Float): Float =
         kotlin.math.abs(kotlin.math.ln((sw / sh) / (w / h))) + 0.6f * kotlin.math.abs(kotlin.math.ln(minOf(w / sw, h / sh).coerceAtMost(1f)))
+
+    /** The last design that failed to draw (read by the tests). */
+    @Volatile var lastError: String? = null
 
     private val adaptCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 

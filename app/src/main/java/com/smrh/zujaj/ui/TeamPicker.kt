@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.ImageBitmap
@@ -58,12 +59,12 @@ private fun LeagueRow(selected: MatchRepo.League, onPick: (MatchRepo.League) -> 
         items(list.size) { i ->
             val l = list[i]; val on = l == selected
             val logo = remember(logoVer, l) { MatchRepo.leagueLogo(l) }
-            Row(Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(if (on) accent.copy(alpha = 0.18f) else Z.tint(0.05f))
-                .border(1.dp, if (on) accent else Color.Transparent, RoundedCornerShape(50)).clickable { onPick(l) }.padding(start = 5.dp, end = 12.dp),
+            Row(Modifier.height(44.dp).clip(RoundedCornerShape(50)).background(if (on) accent.copy(alpha = 0.18f) else Z.tint(0.05f))
+                .border(1.dp, if (on) accent else Color.Transparent, RoundedCornerShape(50)).selectable(on) { onPick(l) }.padding(start = 8.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (logo.isNotBlank()) Badge(logo, 24.dp) else Box(Modifier.size(24.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (ar) l.ar else l.en, fontSize = 12.sp, color = if (on) Z.text else Z.sub, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                Text(if (ar) l.ar else l.en, fontSize = 13.sp, color = if (on) Z.text else Z.sub, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }
@@ -87,12 +88,12 @@ private fun ClubRow(lg: MatchRepo.League, current: MatchRepo.Team?, onPick: (Mat
             LazyRow(state = state, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(ts.size) { i ->
                     val t = ts[i]; val on = current != null && t.src == current.src && t.id == current.id
-                    Column(Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).background(if (on) accent.copy(alpha = 0.18f) else Color.Transparent)
+                    Column(Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).background(if (on) accent.copy(alpha = 0.18f) else Color.Transparent)
                         .border(if (on) 1.5.dp else 0.dp, if (on) accent else Color.Transparent, RoundedCornerShape(12.dp))
-                        .clickable { onPick(t) }.padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        .selectable(on) { onPick(t) }.padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Badge(t.badge, 32.dp)
                         Spacer(Modifier.height(4.dp))
-                        Text(t.name(ar), fontSize = 10.sp, lineHeight = 12.sp, color = if (on) Z.text else Z.sub, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(t.name(ar), fontSize = 12.sp, lineHeight = 15.sp, color = if (on) Z.text else Z.sub, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

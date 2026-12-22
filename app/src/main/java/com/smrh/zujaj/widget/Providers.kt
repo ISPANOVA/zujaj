@@ -69,6 +69,7 @@ class PinReceiver : BroadcastReceiver() {
         Prefs.takePending(token)?.let { Prefs.saveWidgetConfig(id, it); com.smrh.zujaj.remote.Stats.widgetAdded(it.styleId); com.smrh.zujaj.ui.ReviewAsk.noteWidgetAdded() }
         runCatching { WidgetUpdater.update(context, id) }
         ClockService.ensure(context)
+        Scheduler.liveTick(context)
         // the app shows its own "added" sheet when it is open; otherwise a short toast
         val style = Prefs.widgetConfig(id)?.styleId ?: ""
         if (WidgetEvents.listening) WidgetEvents.added.value = id to style
@@ -194,9 +195,19 @@ class ActionReceiver : BroadcastReceiver() {
 
 /** Refresh on system events and on our own alarms. */
 class SystemEventsReceiver : BroadcastReceiver() {
+    /** Runs network work off the main thread while Android keeps the app awake for this broadcast. */
+    private fun async(work: () -> Unit) {
+        val hold = goAsync()
+        Thread { try { runCatching(work) } finally { runCatching { hold?.finish() } } }.start()
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         Prefs.init(context)
         when (intent.action) {
+            // a followed match is on (or about to start): read the score, redraw, look again in half a minute
+            Scheduler.LIVE -> { async { com.smrh.zujaj.data.LiveScores.poll(context); Scheduler.liveTick(context) }; return }
+            // every few minutes while the phone is in use, and at once when it wakes after a while
+            Scheduler.FRESH -> { async { Scheduler.freshen(context) }; return }
             Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED -> WidgetUpdater.updateCategory(context, "system")
             Scheduler.MINUTE -> {
                 // checked every 5 s; widgets whose time is drawn into the picture are redrawn as soon as
@@ -211,6 +222,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
                     Scheduler.drawnMinute = minute
                 } else any = WidgetUpdater.allIds(context).any { id -> Prefs.widgetConfig(id)?.let { WidgetUpdater.bakes(context, id, it) } == true }
                 if (any) { Scheduler.minuteTick(context); ClockService.ensure(context) }
+                if (com.smrh.zujaj.data.LiveScores.due(context)) async { com.smrh.zujaj.data.LiveScores.poll(context); Scheduler.liveTick(context) }
                 return
             }
             Scheduler.PRO_END -> { com.smrh.zujaj.billing.Billing.refreshPro(); WidgetUpdater.updateAll(context) }
@@ -225,6 +237,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         Prefs.init(applicationContext)
+        Prefs.setString("last_refresh", System.currentTimeMillis().toString())
         // auto location: back after a restart, and follows the user when they travel
         if (runCatching { com.smrh.zujaj.data.LocationRepo.refreshQuietly(applicationContext) }.getOrDefault(false)) {
             Scheduler.scheduleAlarms(applicationContext); Scheduler.refreshWeatherIfNeeded(applicationContext, force = true)
@@ -250,7 +263,55 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     }
 }
 
+/** Backup of the live-score alarm, for phones that hold alarms back (or where exact alarms are not allowed). */
+class LiveWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        Prefs.init(applicationContext)
+        runCatching { com.smrh.zujaj.data.LiveScores.poll(applicationContext) }
+        Scheduler.liveTick(applicationContext, fromWorker = true)
+        Result.success()
+    }
+}
+
 object Scheduler {
+    const val LIVE = "com.smrh.zujaj.LIVE"
+    const val FRESH = "com.smrh.zujaj.FRESH"
+
+    private fun alarm(ctx: Context, code: Int, action: String) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, SystemEventsReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** Arms the next live-score check. Non-waking: with the screen off it waits, and fires as soon as the phone wakes. */
+    fun liveTick(ctx: Context, fromWorker: Boolean = false) = runCatching {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = alarm(ctx, 10, LIVE)
+        val t = com.smrh.zujaj.data.LiveScores.nextCheck(ctx)
+        if (t == null) { am.cancel(pi); return@runCatching }
+        if (exactAllowed(ctx)) am.setExact(AlarmManager.RTC, t, pi) else am.setWindow(AlarmManager.RTC, t, 10_000, pi)
+        val wait = (t - System.currentTimeMillis() + 20_000).coerceAtLeast(45_000)
+        WorkManager.getInstance(ctx).enqueueUniqueWork("zujaj_live", if (fromWorker) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<LiveWorker>().setInitialDelay(wait, TimeUnit.MILLISECONDS).build())
+    }
+
+    private const val FRESH_EVERY = 5 * 60_000L
+    private fun freshTick(ctx: Context) = runCatching {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = alarm(ctx, 11, FRESH)
+        if (WidgetUpdater.allIds(ctx).isEmpty()) { am.cancel(pi); return@runCatching }
+        val t = System.currentTimeMillis() + FRESH_EVERY
+        if (exactAllowed(ctx)) am.setExact(AlarmManager.RTC, t, pi) else am.set(AlarmManager.RTC, t, pi)
+    }
+
+    /**
+     * Battery and storage widgets are redrawn; weather, matches and the rest are fetched when the 15-minute job
+     * is late (phones postpone it while asleep), so the widgets are right soon after the phone is picked up.
+     */
+    fun freshen(ctx: Context) {
+        WidgetUpdater.updateCategory(ctx, "system")
+        val last = Prefs.getString("last_refresh").toLongOrNull() ?: 0L
+        if (System.currentTimeMillis() - last > 14 * 60_000L) refreshNow(ctx)
+        freshTick(ctx); liveTick(ctx)
+    }
+
     private const val TICK = "com.smrh.zujaj.TICK"
     const val MINUTE = "com.smrh.zujaj.MINUTE"
     const val PRO_END = "com.smrh.zujaj.PRO_END"
@@ -296,7 +357,7 @@ object Scheduler {
 
     fun refreshWeatherIfNeeded(ctx: Context, force: Boolean = false) {
         val main = WeatherRepo.main()
-        if (force || main == null || System.currentTimeMillis() - main.updated > 40 * 60_000L) {
+        if (force || main == null || System.currentTimeMillis() - main.updated > 25 * 60_000L) {
             WeatherRepo.fetch(Prefs.cityName, Prefs.lat, Prefs.lng)
         }
         // secondary cities used by widgets
@@ -304,7 +365,7 @@ object Scheduler {
             .filter { it.lat != 0.0 || it.lng != 0.0 }
             .forEach { c ->
                 val w = WeatherRepo.cached(c.lat, c.lng)
-                if (force || w == null || System.currentTimeMillis() - w.updated > 40 * 60_000L) WeatherRepo.fetch(c.name, c.lat, c.lng)
+                if (force || w == null || System.currentTimeMillis() - w.updated > 25 * 60_000L) WeatherRepo.fetch(c.name, c.lat, c.lng)
             }
     }
 
@@ -316,7 +377,9 @@ object Scheduler {
         val t = minOf(next + 2_000, midnight)
         val pi = PendingIntent.getBroadcast(ctx, 7, Intent(ctx, SystemEventsReceiver::class.java).setAction(TICK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        am.setAndAllowWhileIdle(AlarmManager.RTC, t, pi)
+        // on the second when allowed: an inexact alarm can be many minutes late, leaving the old "next prayer"
+        if (exactAllowed(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC, t, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC, t, pi)
+        Thread { freshTick(ctx); liveTick(ctx) }.start()
         // lock Pro widgets the moment a redeem code's time runs out
         val until = Prefs.codeProUntil
         val pe = PendingIntent.getBroadcast(ctx, 9, Intent(ctx, SystemEventsReceiver::class.java).setAction(PRO_END),

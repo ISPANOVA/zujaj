@@ -38,7 +38,7 @@ object LeagueRepo {
     // ------------------------------------------------------------------------------------------ table
     fun standings(league: String, fetch: Boolean): List<Row> {
         val key = "std_$league"
-        val s = if (fetch && espn(league)) cache(key, 3 * 3600_000L) {
+        val s = if (fetch && espn(league)) cache(key, 40 * 60_000L) {
             val j = get("https://site.api.espn.com/apis/v2/sports/soccer/$league/standings") ?: return@cache null
             // cups (Champions League phase) may nest groups; take every entry, ordered by rank
             val out = JSONArray()
@@ -63,7 +63,7 @@ object LeagueRepo {
     // ------------------------------------------------------------------------------------------ scorers
     fun scorers(league: String, fetch: Boolean): List<Scorer> {
         val key = "sco2_$league"
-        val s = if (fetch && espn(league)) cache(key, 6 * 3600_000L) {
+        val s = if (fetch && espn(league)) cache(key, 2 * 3600_000L) {
             val j = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/statistics") ?: return@cache null
             val goals = j.optJSONArray("stats")?.let { st -> (0 until st.length()).map { st.getJSONObject(it) }.firstOrNull { it.optString("name") == "goalsLeaders" } } ?: return@cache null
             val ls = goals.getJSONArray("leaders"); val out = JSONArray()
@@ -102,11 +102,28 @@ object LeagueRepo {
         } }.getOrDefault(emptyList())
     }
 
+    /** The stored round with the live scores of the matches being played now. */
+    fun liveRound(league: String, boards: MatchRepo.Boards): List<MatchRepo.Match> {
+        val key = "rnd_$league"
+        runCatching {
+            val a = JSONArray(Prefs.getString(key)); val out = JSONArray()
+            for (i in 0 until a.length()) {
+                val e = a.getJSONObject(i); val m = MatchRepo.parseEspnPublic(e)
+                out.put(if (m != null && LiveScores.hot(m)) boards.event(league, m.id, m.time) ?: e else e)
+            }
+            Prefs.setString(key, out.toString())
+        }
+        return round(league, false)
+    }
+
+    /** After full time: tables and scorers are read again at the next refresh. */
+    fun expireTables() = MatchRepo.leagues.forEach { l -> listOf("std_", "sco2_", "rnd_").forEach { Prefs.setString(it + l.slug + "_t", "0") } }
+
     // ------------------------------------------------------------------------------------------ goals & cards
     fun events(league: String, eventId: String, fetch: Boolean): List<Event> {
         if (eventId.isBlank()) return emptyList()
         val key = "ev_$eventId"
-        val s = if (fetch && espn(league)) cache(key, 2 * 60_000L) {
+        val s = if (fetch && espn(league)) cache(key, 25_000L) {
             val j = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/summary?event=$eventId") ?: return@cache null
             val ke = j.optJSONArray("keyEvents") ?: return@cache null
             val out = JSONArray()
@@ -190,7 +207,7 @@ object LeagueRepo {
             try {
                 MatchRepo.refreshPlaced(ctx)
                 if (refreshPlaced(ctx)) com.smrh.zujaj.widget.WidgetUpdater.updateWhere(ctx) { it.id.startsWith("sport_") || it.id.startsWith("match_") }
-            } finally { inFlight = false }
+            } finally { inFlight = false; com.smrh.zujaj.widget.Scheduler.liveTick(ctx) }
         }.start()
     }
 }

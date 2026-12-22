@@ -1,5 +1,8 @@
 package com.smrh.zujaj.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.scale
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Widgets
@@ -392,10 +395,9 @@ fun WallLibraryTab(nav: Nav) {
                         Column(Modifier.weight(1f)) {
                             Text(tr("Wallpaper of the day", "خلفية اليوم"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
                             Text(dw.name(ar), fontSize = 13.sp, color = Z.sub, maxLines = 1)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.Switch(auto, { auto = it; DailyWall.setAuto(it); Haptics.tick(ctx)
-                                    if (it) { Toast.makeText(ctx, tr("Every morning your wallpaper changes to the day's one", "كل يوم الصبح خلفيتك هتتغير لخلفية اليوم"), Toast.LENGTH_LONG).show(); scope.launch { DailyWall.runIfDue(ctx) } } },
-                                    modifier = Modifier.scale(0.75f), colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
+                            Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).toggleable(auto, role = androidx.compose.ui.semantics.Role.Switch) { auto = it; DailyWall.setAuto(it); Haptics.tick(ctx)
+                                    if (it) { Toast.makeText(ctx, tr("Every morning your wallpaper changes to the day's one", "كل يوم الصبح خلفيتك هتتغير لخلفية اليوم"), Toast.LENGTH_LONG).show(); scope.launch { DailyWall.runIfDue(ctx) } } }, verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Switch(auto, null, modifier = Modifier.scale(0.8f), colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
                                 Text(tr("Set it every morning", "حطها كل يوم الصبح"), fontSize = 13.sp, color = Z.text)
                             }
                         }
@@ -419,7 +421,7 @@ fun WallLibraryTab(nav: Nav) {
         items(list.orEmpty(), key = { it.key }) { src ->
             Column {
                 val pro = src is WallSrc.Depth && depthCfg.isPro(src.d.id)
-                WallThumb(src, Modifier.fillMaxWidth().aspectRatio(270f / 585f).clickable {
+                WallThumb(src, Modifier.fillMaxWidth().aspectRatio(270f / 585f).semantics { contentDescription = if (src is WallSrc.Depth) src.d.name(ar) else tr("Wallpaper by ${src.by}", "خلفية من ${src.by}") }.clickable {
                     if (src is WallSrc.Depth) {
                         if (pro && !ownedWall) buyDepth = true
                         else { WallHandoff.depth = src.d.id; nav.go(Screen.Wallpapers) }
@@ -464,7 +466,7 @@ fun WallThumb(src: WallSrc, modifier: Modifier, pro: Boolean = false) {
     Box(modifier.clip(RoundedCornerShape(Rad.l)).then(if (img == null) Modifier.shimmer() else Modifier.background(Z.surface)).border(1.dp, Z.line, RoundedCornerShape(Rad.l))) {
         img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (pro) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).clip(RoundedCornerShape(50)).background(Z.pro).padding(horizontal = 7.dp, vertical = 2.dp)) {
-            Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Text("PRO", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }

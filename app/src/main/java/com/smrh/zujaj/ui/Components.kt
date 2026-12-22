@@ -12,6 +12,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -171,22 +176,6 @@ fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit
     }
 }
 
-@Composable
-fun Wordmark(modifier: Modifier = Modifier) {
-    val accent = LocalAccent.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(22.dp)) {
-            val s = size.width
-            drawRoundRect(color = accent, topLeft = Offset(s * 0.05f, s * 0.05f), size = androidx.compose.ui.geometry.Size(s * 0.62f, s * 0.62f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.16f), style = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.1f))
-            drawRoundRect(color = Color.White.copy(alpha = 0.85f), topLeft = Offset(s * 0.33f, s * 0.33f), size = androidx.compose.ui.geometry.Size(s * 0.62f, s * 0.62f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.16f))
-        }
-        Spacer(Modifier.width(8.dp))
-        Text("ZUJAJ", fontFamily = Z.bodoni, fontSize = 19.sp, letterSpacing = 4.sp, color = Z.text)
-    }
-}
-
 // ------------------------------------------------------------------ chips & badges
 @Composable
 fun ZChip(text: String, selected: Boolean, onClick: () -> Unit) {
@@ -196,9 +185,9 @@ fun ZChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val bd by animateColorAsState(if (selected) accent.copy(alpha = 0.7f) else Z.tint(0.07f), Motion.color(), label = "chipb")
     val fg by animateColorAsState(if (selected) accent else Z.text.copy(alpha = 0.86f), Motion.color(), label = "chipf")
     Box(
-        Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(Rad.s)).background(bg)
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(Rad.s)).background(bg)
             .border(1.dp, bd, RoundedCornerShape(Rad.s))
-            .clickable { Haptics.tick(ctx); onClick() }.padding(horizontal = 14.dp, vertical = 8.dp),
+            .selectable(selected, role = Role.Button) { Haptics.tick(ctx); onClick() }.padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -211,7 +200,7 @@ fun ProBadge(modifier: Modifier = Modifier) {
         modifier.clip(RoundedCornerShape(50))
             .background(Brush.linearGradient(listOf(Color(0xFFF6D98B), Color(0xFFC9963A))))
             .padding(horizontal = 7.dp, vertical = 2.dp)
-    ) { Text("PRO", color = Color(0xFF2A1C05), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp) }
+    ) { Text("PRO", color = Color(0xFF2A1C05), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp) }
 }
 
 @Composable
@@ -222,7 +211,7 @@ fun NewBadge(modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFF3DDC97)))
         Spacer(Modifier.width(4.dp))
-        Text(tr("NEW", "جديد"), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(tr("NEW", "جديد"), color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -255,10 +244,11 @@ fun Segmented(items: List<String>, selected: Int, modifier: Modifier = Modifier,
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(Rad.m - 4.dp))
                     .background(segBg)
-                    .clickable { if (i != selected) Haptics.tick(ctx); onSelect(i) }.padding(vertical = 10.dp),
+                    .selectable(sel, role = Role.Tab) { if (i != selected) Haptics.tick(ctx); onSelect(i) }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (sel) Color(0xFF14110A) else Z.sub, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(label, color = if (sel) Color(0xFF14110A) else Z.sub, style = MaterialTheme.typography.labelLarge, maxLines = 2, lineHeight = 18.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -301,12 +291,16 @@ fun IconTile(icon: ImageVector, color: Color, size: Dp = 32.dp) {
 }
 
 @Composable
-fun RowBase(label: String, sub: String? = null, onClick: (() -> Unit)? = null, icon: ImageVector? = null, iconColor: Color = Color(0xFF8B7CFF), trailing: @Composable () -> Unit) {
+fun RowBase(label: String, sub: String? = null, onClick: (() -> Unit)? = null, toggled: Boolean? = null, icon: ImageVector? = null, iconColor: Color = Color(0xFF8B7CFF), trailing: @Composable () -> Unit) {
     val index = LocalSettingsIndex.current; val sec = LocalSectionTitle.current
     if (index != null && sec != null) androidx.compose.runtime.SideEffect { index.add(sec, label) }
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = Sp.l, vertical = 10.dp),
+        Modifier.fillMaxWidth().then(when {
+            onClick == null -> Modifier
+            // a switch row is one control: the whole row flips it and the screen reader says on / off
+            toggled != null -> Modifier.toggleable(toggled, role = Role.Switch) { onClick() }
+            else -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        }).heightIn(min = 56.dp).padding(horizontal = Sp.l, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { IconTile(icon, iconColor); Spacer(Modifier.width(14.dp)) }
@@ -314,6 +308,7 @@ fun RowBase(label: String, sub: String? = null, onClick: (() -> Unit)? = null, i
             Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp), color = Z.text)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = Z.sub, modifier = Modifier.padding(top = 1.dp))
         }
+        Spacer(Modifier.width(12.dp))
         trailing()
     }
 }
@@ -321,8 +316,8 @@ fun RowBase(label: String, sub: String? = null, onClick: (() -> Unit)? = null, i
 @Composable
 fun SwitchRow(label: String, value: Boolean, sub: String? = null, icon: ImageVector? = null, iconColor: Color = Color(0xFF8B7CFF), onChange: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    RowBase(label, sub, { Haptics.tick(ctx); onChange(!value) }, icon, iconColor) {
-        Switch(value, { Haptics.tick(ctx); onChange(it) }, colors = SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
+    RowBase(label, sub, { Haptics.tick(ctx); onChange(!value) }, toggled = value, icon = icon, iconColor = iconColor) {
+        Switch(value, null, colors = SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
     }
 }
 
@@ -347,7 +342,7 @@ fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon:
                 val on = v == value
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (on) accent.copy(alpha = 0.14f) else Color.Transparent)
-                    .clickable { Haptics.tick(ctx); onChange(v); open = false }.padding(horizontal = 14.dp, vertical = 15.dp),
+                    .selectable(on, role = Role.RadioButton) { Haptics.tick(ctx); onChange(v); open = false }.padding(horizontal = 14.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(l, color = if (on) Z.text else Z.text.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
@@ -364,26 +359,34 @@ fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon:
 fun StepperRow(label: String, value: Int, range: IntRange, step: Int = 1, suffix: String = "", icon: ImageVector? = null, iconColor: Color = Color(0xFF8B7CFF), onChange: (Int) -> Unit) {
     RowBase(label, icon = icon, iconColor = iconColor) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(Icons.Rounded.Remove) { onChange((value - step).coerceIn(range)) }
-            Text("$value$suffix", modifier = Modifier.width(56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
-            RoundIcon(Icons.Rounded.Add) { onChange((value + step).coerceIn(range)) }
+            RoundIcon(Icons.Rounded.Remove, tr("Decrease $label", "قلّل $label")) { onChange((value - step).coerceIn(range)) }
+            Text("$value$suffix", modifier = Modifier.widthIn(min = 48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+            RoundIcon(Icons.Rounded.Add, tr("Increase $label", "زوّد $label")) { onChange((value + step).coerceIn(range)) }
         }
     }
 }
 
 @Composable
-fun RoundIcon(icon: ImageVector, size: Dp = 30.dp, onClick: () -> Unit) {
+fun RoundIcon(icon: ImageVector, label: String?, size: Dp = 34.dp, onClick: () -> Unit) {
     val ctx = LocalContext.current
-    Box(Modifier.pressScale().size(size).clip(CircleShape).background(Z.tint(0.08f)).clickable { Haptics.tick(ctx); onClick() }, contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Z.text, modifier = Modifier.size(size * 0.6f))
+    TapBox(label, { Haptics.tick(ctx); onClick() }, Modifier.pressScale()) {
+        Box(Modifier.size(size).clip(CircleShape).background(Z.tint(0.1f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Z.text, modifier = Modifier.size(size * 0.58f))
+        }
     }
 }
 
+/** A 48dp tap area around something smaller, with a name for the screen reader. */
 @Composable
-fun ColorDot(color: Int, size: Dp = 26.dp, onClick: () -> Unit) {
+fun TapBox(label: String?, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = null, role = Role.Button, onClick = onClick)
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier), contentAlignment = Alignment.Center, content = content)
+}
+
+@Composable
+fun ColorDot(color: Int, size: Dp = 30.dp, onClick: () -> Unit) {
     val ctx = LocalContext.current
-    Box(Modifier.size(size).clip(CircleShape).background(Color(color)).border(2.dp, if (Z.light) Color.Black.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.7f), CircleShape)
-        .clickable { Haptics.tick(ctx); onClick() })
+    TapBox(tr("Choose the colour", "اختار اللون"), { Haptics.tick(ctx); onClick() }) { Box(Modifier.size(size).clip(CircleShape).background(Color(color)).border(2.dp, if (Z.light) Color.Black.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.7f), CircleShape)) }
 }
 
 @Composable
@@ -598,17 +601,20 @@ fun ZField(
         value, onChange, singleLine = singleLine, textStyle = style, keyboardOptions = keyboard,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
         visualTransformation = if (password && !show) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        modifier = modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }.onFocusChanged { focused = it.isFocused },
+        modifier = modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }.onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = placeholder },
         decorationBox = { inner ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Z.tint(0.07f)).border(1.5.dp, ring, RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = if (big) 16.dp else 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                .heightIn(min = 52.dp).padding(start = 16.dp, end = if (password) 4.dp else 16.dp, top = if (password) 2.dp else if (big) 16.dp else 15.dp, bottom = if (password) 2.dp else if (big) 16.dp else 15.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) { Icon(icon, null, tint = if (focused) accent else Z.sub, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }
                 Box(Modifier.weight(1f), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(placeholder, style = style.copy(color = Z.sub.copy(alpha = 0.7f)))
+                    if (value.isEmpty()) Text(placeholder, style = style.copy(color = Z.sub))
                     inner()
                 }
-                if (password) Icon(if (show) androidx.compose.material.icons.Icons.Rounded.VisibilityOff else androidx.compose.material.icons.Icons.Rounded.Visibility, null,
-                    tint = Z.sub, modifier = Modifier.padding(start = 10.dp).size(20.dp).clip(CircleShape).clickable { show = !show })
+                if (password) IconButton(onClick = { show = !show }) {
+                    Icon(if (show) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        if (show) tr("Hide the password", "اخفي كلمة السر") else tr("Show the password", "اظهر كلمة السر"), tint = Z.sub, modifier = Modifier.size(22.dp))
+                }
             }
         },
     )

@@ -1,5 +1,9 @@
 package com.smrh.zujaj.ui
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -293,25 +297,23 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     Prefs.setString("theme_mode", it.toString()); Z.refresh(ctx)
                 }
                 Divider()
-                RowBase(tr("App colour", "لون التطبيق"), icon = Icons.Rounded.Palette, iconColor = rose) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RowBase(tr("App colour", "لون التطبيق"), icon = Icons.Rounded.Palette, iconColor = rose) {}
+                run {
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp)) {
                         Z.accents.forEachIndexed { i, a ->
                             val on = i == (if (Z.accentIdx >= 0) Z.accentIdx else Prefs.accentIndex)
-                            Box(Modifier.size(24.dp).clip(CircleShape).background(a.color)
-                                .border(2.dp, if (on) Z.text else Color.Transparent, CircleShape)
-                                .clickable { Haptics.tick(ctx); Z.pickAccent(i) })
+                            SwatchDot(a.color, on, tr(a.en, a.ar), CircleShape, Modifier.weight(1f)) { Haptics.tick(ctx); Z.pickAccent(i) }
                         }
                     }
                 }
                 Divider()
-                RowBase(tr("App icon", "أيقونة التطبيق"), sub = tr("Its colour on your home screen", "لونها على شاشتك"), icon = Icons.Rounded.Apps, iconColor = gold) {
+                RowBase(tr("App icon", "أيقونة التطبيق"), sub = tr("Its colour on your home screen", "لونها على شاشتك"), icon = Icons.Rounded.Apps, iconColor = gold) {}
+                run {
                     var cur by remember { mutableIntStateOf(AppIcon.current(ctx)) }
                     var ask by remember { mutableIntStateOf(-1) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 6.dp)) {
                         AppIcon.colours.forEachIndexed { i, c ->
-                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Color(c))
-                                .border(2.dp, if (i == cur) Z.text else Z.tint(0.15f), RoundedCornerShape(7.dp))
-                                .clickable { Haptics.tick(ctx); if (i != cur) ask = i })
+                            SwatchDot(Color(c), i == cur, AppIcon.label(i), RoundedCornerShape(9.dp), Modifier.weight(1f)) { Haptics.tick(ctx); if (i != cur) ask = i }
                         }
                     }
                     if (ask >= 0) ZDialog(Icons.Rounded.Apps, tr("Change the app icon?", "تغيّر أيقونة التطبيق؟"),
@@ -567,7 +569,7 @@ fun PaywallScreen(nav: Nav) {
                     // the only label we show is a real one: the store says this plan has a trial
                     if (plan == Plan.YEARLY && p?.trial == true) {
                         Spacer(Modifier.width(8.dp))
-                        Text(tr("Free trial", "تجربة مجانية"), color = Color(0xFF2A1C05), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold,
+                        Text(tr("Free trial", "تجربة مجانية"), color = Color(0xFF2A1C05), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Z.pro).padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
@@ -1061,3 +1063,14 @@ fun ProUnlocked(until: String, grants: String = "pro") {
 
 @Composable
 private fun Chevron() = Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Z.sub, modifier = Modifier.size(20.dp))
+
+/** One colour choice in a row of them: the whole 48dp-high cell is the tap area. */
+@Composable
+private fun SwatchDot(color: Color, on: Boolean, label: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(30.dp).clip(shape).background(color).border(2.dp, if (on) Z.text else Z.tint(0.15f), shape), contentAlignment = Alignment.Center) {
+            if (on) Icon(Icons.Rounded.Check, null, tint = if (color.luminance() > 0.45f) Color.Black else Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}

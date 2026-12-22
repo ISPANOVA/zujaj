@@ -390,7 +390,7 @@ fun FreeBanner(until: Long, gutter: Dp) {
     Row(Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 6.dp).clip(RoundedCornerShape(Rad.l))
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF3DDC97), Color(0xFF2BB3C0)))).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("🎁", fontSize = 24.sp); Spacer(Modifier.width(12.dp))
+        Icon(Icons.Rounded.CardGiftcard, null, tint = Color(0xFF06281C), modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(tr("Everything is free!", "كل حاجة مجاني!"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF06281C))
             Text(if (until > 0) tr("Every Pro widget and set, for ", "كل ويدجت وسِتات برو، لمدة ") + time else tr("Every Pro widget and set, for a limited time", "كل ويدجت وسِتات برو، لفترة محدودة"),

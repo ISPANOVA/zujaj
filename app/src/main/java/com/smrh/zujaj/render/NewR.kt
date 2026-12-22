@@ -637,6 +637,8 @@ object DhikrLiveR {
         }
     }
     private fun count(r: RenderCtx) = r.cfg.counter
+    /** How far into the current round: 1…goal, a finished round reads "33 / 33" until the next tap. */
+    fun inRound(c: Int, goal: Int): Int { val g = goal.coerceAtLeast(1); return if (c <= 0) 0 else (c - 1) % g + 1 }
     private fun tap(r: RenderCtx) = r.hit(RectF(0f, 0f, r.w, r.h), HitAction.Cmd("tasbeeh", "inc"))
 
     /** the words + why + count, laid in the given box */
@@ -648,7 +650,7 @@ object DhikrLiveR {
         r.textTight(if (r.ar) d.ar else d.en, box.centerX().let { if (center) it else if (r.ar) box.right - box.width() / 2 else box.left + box.width() / 2 },
             box.top + box.height() * 0.5f, box.height() * 0.28f * r.s1, r.c1, if (r.ar) F.AMIRI else F.PLAYFAIR, maxW = box.width(), maxH = box.height() * 0.5f)
         val c = count(r); val g = d.goal
-        val line = if (c == 0) r.t("Tap to count", "اضغط وسبّح") else r.n(c % (g.coerceAtLeast(1)).let { if (it == 0) 1 else it }.let { c % g }) + " / " + r.n(g) + "   ·   " + r.t("total ", "الكل ") + r.n(c)
+        val line = if (c == 0) r.t("Tap to count", "اضغط وسبّح") else r.n(inRound(c, g)) + " / " + r.n(g) + "   ·   " + r.t("total ", "الكل ") + r.n(c)
         r.text(line, x, box.top + box.height() * 0.9f, 9 * r.u * r.s2, r.c2, r.sansBold, al, maxW = box.width())
         tap(r)
     }
@@ -662,7 +664,7 @@ object DhikrLiveR {
 
     /** progress ring of this round, for the fx layer */
     fun ringFx(r: RenderCtx, t: Float, z: RectF) {
-        val d = now(r); val g = d.goal.coerceAtLeast(1); val f = (count(r) % g) / g.toFloat()
+        val d = now(r); val g = d.goal.coerceAtLeast(1); val f = inRound(count(r), g) / g.toFloat()
         val rad = min(z.width(), z.height()) * 0.42f
         val o = RectF(z.centerX() - rad, z.centerY() - rad, z.centerX() + rad, z.centerY() + rad)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4 * r.u; strokeCap = Paint.Cap.ROUND; color = withAlpha(r.c1, 26) }

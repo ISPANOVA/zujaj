@@ -28,6 +28,7 @@ class ClockService : Service() {
             // screen on: redraw at once (also brings back lock-screen widgets a host may have dropped)
             if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) Scheduler.drawnMinute = -1
             if (!redraw(c)) stopSelf()
+            if (com.smrh.zujaj.data.LiveScores.due(c)) Thread { runCatching { com.smrh.zujaj.data.LiveScores.poll(c.applicationContext) } }.start()
         }
     }
 

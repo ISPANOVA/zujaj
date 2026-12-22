@@ -328,13 +328,13 @@ fun WallpaperScreen(nav: Nav) {
         },
     ) else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (adjust) adjust = false else { selected = null; lockPreview = false; gallery = true; galleryVer++ } }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) }
+            IconButton(onClick = { if (adjust) adjust = false else { selected = null; lockPreview = false; gallery = true; galleryVer++ } }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "رجوع")) }
             Column(Modifier.weight(1f)) {
                 Text(if (adjust) tr("Position the photo", "ظبط الصورة") else tr("Edit wallpaper", "تعديل الخلفية"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(if (adjust) tr("Pinch to zoom · drag to move", "قرّب وبعّد بصباعين · اسحب عشان تحركها") else tr("Tap anything to move or style it", "اضغط على أي حاجة عشان تحركها أو تغير شكلها"), color = Z.sub, fontSize = 12.sp)
             }
             if (!adjust) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, null) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, tr("More", "المزيد")) }
                 DropdownMenu(menu, { menu = false }, containerColor = Z.surface) {
                     DropdownMenuItem(text = { Text(tr("Share", "مشاركة")) }, onClick = {
                         menu = false
@@ -523,20 +523,20 @@ fun WallpaperScreen(nav: Nav) {
                 // how it will look on the lock screen (system clock, notifications, shortcuts)
                 if (photo != null && lockPreview && !adjust) LockOverlay()
                 if (photo != null && !adjust) {
-                    Box(Modifier.align(Alignment.TopStart).padding(12.dp).size(40.dp).clip(CircleShape)
+                    Box(Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp).clip(CircleShape)
                         .background(if (lockPreview) accent else Color.Black.copy(alpha = 0.5f)).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                         .clickable { lockPreview = !lockPreview; if (lockPreview) selected = null }, contentAlignment = Alignment.Center) {
-                        Icon(if (lockPreview) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null, tint = if (lockPreview) Color.Black else Color.White, modifier = Modifier.size(20.dp))
+                        Icon(if (lockPreview) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, tr("Preview on the lock screen", "شوفها على شاشة القفل"), tint = if (lockPreview) Color.Black else Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
                 // move / zoom the photo
                 if (photo != null) {
                     if (adjust) {
                     } else {
-                        Box(Modifier.align(Alignment.TopEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
+                        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
                             .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                             .clickable { az = design.zoom; ax = design.px; ay = design.py; selected = null; adjust = true }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.OpenWith, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.OpenWith, tr("Move and zoom the photo", "حرّك الصورة وكبّرها"), tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -548,7 +548,7 @@ fun WallpaperScreen(nav: Nav) {
                     Box(Modifier.align(Alignment.BottomStart).padding(14.dp).size(52.dp).clip(CircleShape)
                         .background(if (on) accent else Color.Black.copy(alpha = 0.5f)).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                         .clickable { depth() }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.AutoAwesome, null, tint = if (on) Color.Black else Color.White,
+                        Icon(Icons.Rounded.AutoAwesome, tr("Depth: put the clock behind the subject", "العمق: الساعة ورا الشكل"), tint = if (on) Color.Black else Color.White,
                             modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = if (scanning) r else 0f; val k = if (scanning) 1f + 0.12f * kotlin.math.sin(r / 57f) else 1f; scaleX = k; scaleY = k })
                     }
                 }
@@ -683,7 +683,7 @@ fun WallpaperScreen(nav: Nav) {
             rot?.let { r ->
                 if (!rotMode) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Autorenew, null, tint = accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.Autorenew, tr("Change the wallpaper by itself", "غيّر الخلفية لوحدها"), tint = accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                     Text(tr("Auto-change is on · ${r.items.size} wallpapers", "التغيير التلقائي شغال · ${r.items.size} خلفيات"), fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text(tr("Stop", "إيقاف"), color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                         modifier = Modifier.clickable { com.smrh.zujaj.wall.WallRotation.clear(ctx); rot = null }.padding(6.dp))
@@ -936,12 +936,12 @@ private fun LayerColorSheet(l: WallLayer, onAuto: () -> Unit, onTint: () -> Unit
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(swatches.size) { i ->
                         val c = swatches[i]
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color(c))
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(Color(c))
                             .border(if (c == value) 3.dp else 1.dp, if (c == value) LocalAccent.current else Z.tint(0.2f), CircleShape)
                             .clickable { onChange(set(c)) })
                     }
                     item {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
                             .clickable { custom = which })
                     }
                 }
@@ -970,7 +970,7 @@ private fun WallTool(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
         .clickable(src, androidx.compose.material3.ripple(), onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp)) {
         Icon(icon, null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, color = Z.text, maxLines = 1)
+        Text(label, fontSize = 12.sp, color = Z.text, maxLines = 1)
     }
 }
 
@@ -996,13 +996,13 @@ private fun WallGallery(ver: Int, aspect: Float, draft: WallDesign?, draftPhoto:
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) }
+                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "رجوع")) }
                 Column(Modifier.weight(1f)) {
                     Text(tr("Wallpapers", "الخلفيات"), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
                     Text(tr("Your photos, with a clock that lives in them", "صورك، والساعة جوّاها"), color = Z.sub, fontSize = 13.sp)
                 }
-                if (items.size >= 2) Box(Modifier.size(42.dp).clip(CircleShape).background(Z.tint(0.08f)).clickable(onClick = onAuto), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Autorenew, null, modifier = Modifier.size(21.dp))
+                if (items.size >= 2) Box(Modifier.size(48.dp).clip(CircleShape).background(Z.tint(0.08f)).clickable(onClick = onAuto), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Autorenew, tr("Change the wallpaper by itself", "غيّر الخلفية لوحدها"), modifier = Modifier.size(21.dp))
                 }
             }
         }
@@ -1087,7 +1087,7 @@ private fun WallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
             if (locked) Icon(Icons.Rounded.Lock, null, tint = Z.pro, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(13.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 11.sp, color = Z.text, maxLines = 1)
+        Text(label, fontSize = 12.sp, color = Z.text, maxLines = 1)
     }
 }
 
@@ -1256,7 +1256,7 @@ fun WallBuySheet(onReward: () -> Unit = {}, onDismiss: () -> Unit) {
                 TextButton(onClick = { com.smrh.zujaj.billing.Billing.restore(); Toast.makeText(ctx, tr("Checking your purchases…", "بنراجع مشترياتك…"), Toast.LENGTH_SHORT).show() }) { Text(tr("Restore purchases", "استرجاع المشتريات"), color = Z.sub) }
                 TextButton(onClick = { redeem = true }) { Text(tr("Have a code?", "معاك كود؟"), color = Z.pro) }
             }
-            Text(tr("Subscriptions renew automatically until cancelled in Google Play.", "الاشتراكات بتتجدد لوحدها لحد ما تلغيها من جوجل بلاي."), color = Z.sub, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text(tr("Subscriptions renew automatically until cancelled in Google Play.", "الاشتراكات بتتجدد لوحدها لحد ما تلغيها من جوجل بلاي."), color = Z.sub, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
     }
     if (redeem) RedeemDialog { redeem = false }
@@ -1272,7 +1272,7 @@ fun WallIntroDialog(onTry: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2A1F3D), Z.surface))).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("NEW · جديد", color = LocalAccent.current, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 2.sp)
+            Text("NEW · جديد", color = LocalAccent.current, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
             // a tiny animated demo: a mountain in front of a clock
             Canvas(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(22.dp))) {
@@ -1335,7 +1335,7 @@ private fun LookSheet(design: WallDesign, photo: Bitmap?, onChange: (WallDesign)
                     }
                     Spacer(Modifier.height(5.dp))
                     val (en, ar) = WallRender.filters[i]
-                    Text(tr(en, ar), fontSize = 11.sp, color = if (on) accent else Z.text, maxLines = 1)
+                    Text(tr(en, ar), fontSize = 12.sp, color = if (on) accent else Z.text, maxLines = 1)
                 }
             }
         }
@@ -1384,7 +1384,7 @@ private fun TemplatesSheet(design: WallDesign, photo: Bitmap?, mask: Bitmap?, as
                         if (im == null) CircularProgressIndicator(Modifier.align(Alignment.Center).size(22.dp), strokeWidth = 2.dp, color = accent)
                         else Image(im, null, Modifier.fillMaxSize())
                         if (t.depth) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            Text("✦", color = Color.White, fontSize = 11.sp)
+                            Text("✦", color = Color.White, fontSize = 12.sp)
                         }
                     }
                     Spacer(Modifier.height(6.dp))

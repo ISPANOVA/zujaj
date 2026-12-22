@@ -293,6 +293,7 @@ class AppActivity : MainActivity()
 object AppIcon {
     private val names = listOf("MainActivity", "IconViolet", "IconGold", "IconLight", "IconMint", "IconRose")
     val colours = listOf(0xFF0E0E14, 0xFF3B2E8F, 0xFFB8862B, 0xFFF4F1EA, 0xFF0E6F5C, 0xFF8E2A50).map { it.toInt() }
+    fun label(i: Int) = listOf(tr("Black", "أسود"), tr("Violet", "بنفسجي"), tr("Gold", "ذهبي"), tr("Light", "فاتح"), tr("Mint", "نعناعي"), tr("Rose", "وردي"))[i]
     private fun cn(ctx: android.content.Context, n: String) = android.content.ComponentName(ctx.packageName, "com.smrh.zujaj.ui.$n")
     fun current(ctx: android.content.Context): Int = (1 until names.size).firstOrNull { i ->
         ctx.packageManager.getComponentEnabledSetting(cn(ctx, names[i])) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED

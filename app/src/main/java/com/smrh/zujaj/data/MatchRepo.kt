@@ -304,6 +304,40 @@ object MatchRepo {
             Side(e.optString("strAwayTeam"), e.optString("strAwayTeamBadge"), sc("intAwayScore"), false))
     }.getOrNull()
 
+    /** Today's scoreboards, each read once per round of checks. The scoreboard is live; a club's schedule can lag minutes behind. */
+    class Boards {
+        private val seen = HashMap<String, Map<String, JSONObject>>()
+        private fun load(url: String) = seen.getOrPut(url) {
+            val ev = get(url)?.optJSONArray("events") ?: return@getOrPut emptyMap()
+            (0 until ev.length()).map { ev.getJSONObject(it) }.associateBy { it.optString("id") }
+        }
+        /** ESPN files a match under its date in New York. */
+        fun event(slug: String, id: String, time: Long): JSONObject? {
+            val base = "https://site.api.espn.com/apis/site/v2/sports/soccer/$slug/scoreboard"
+            val day = java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.of("America/New_York")).toLocalDate().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+            return load("$base?dates=$day")[id] ?: load(base)[id]
+        }
+    }
+
+    /** The same matches with the live score, minute and state of those being played around now. */
+    private fun overlay(ms: List<Match>, league: String, boards: Boards): List<Match> = ms.map { m ->
+        val age = LiveScores.now() - m.time
+        if (m.id.isBlank() || age !in -2 * 60_000L..8 * 3600_000L) m
+        else boards.event(slugOf(m.comp, league), m.id, m.time)?.let { parseEspn(it) }?.let { l ->
+            m.copy(state = l.state, clock = l.clock, home = m.home.copy(score = l.home.score), away = m.away.copy(score = l.away.score))
+        } ?: m
+    }
+
+    private fun arrange(t: Team, all: List<Match>, now: Long) = Data(t,
+        all.filter { it.state == "pre" && it.time > now - 3 * 3600_000L }.minByOrNull { it.time },
+        all.filter { it.done || it.live }.distinctBy { it.time }.sortedByDescending { it.time }.take(5), now)
+
+    /** [d] brought up to the live score and stored. */
+    fun withLive(d: Data, boards: Boards): Data? = runCatching {
+        val n = arrange(d.team, overlay(listOfNotNull(d.next) + d.last, d.team.league, boards), LiveScores.now())
+        Prefs.setString(key(d.team), toJson(n).toString()); n
+    }.getOrNull()
+
     /** Fetches and caches; returns true when something new was stored. */
     fun refresh(ctx: Context, t: Team): Boolean {
         val all = if (t.src == "tsdb") {
@@ -322,17 +356,14 @@ object MatchRepo {
                 for (i in 0 until ev.length()) parseEspn(ev.getJSONObject(i))?.let { out.add(if (name.isNotBlank()) it.copy(comp = name) else it) }
             }
             pool.shutdown(); pool.awaitTermination(40, java.util.concurrent.TimeUnit.SECONDS)
-            out.toList().distinctBy { it.id.ifBlank { it.time.toString() } }
+            overlay(out.toList().distinctBy { it.id.ifBlank { it.time.toString() } }, t.league, Boards())
         }
         if (all.isEmpty()) return false
         // remember the club's own badge as its fixtures show it
         if (t.logo.isBlank()) all.flatMap { listOf(it.home, it.away) }.firstOrNull { (it.name.equals(t.en, true) || it.name.contains(t.en, true)) && it.logo.isNotBlank() }?.let { Prefs.setString("badge_${t.src}_${t.id}", it.logo) }
-        val now = System.currentTimeMillis()
-        val done = all.filter { it.done || it.live }.distinctBy { it.time }.sortedByDescending { it.time }.take(5)
-        val next = all.filter { it.state == "pre" && it.time > now - 3 * 3600_000L }.minByOrNull { it.time }
-        val d = Data(t, next, done, now)
+        val d = arrange(t, all, LiveScores.now())
         Prefs.setString(key(t), toJson(d).toString())
-        (done + listOfNotNull(next)).flatMap { listOf(it.home.logo, it.away.logo) }.plus(t.badge).filter { it.isNotBlank() }.distinct().forEach { logo(ctx, it, fetch = true) }
+        (d.last + listOfNotNull(d.next)).flatMap { listOf(it.home.logo, it.away.logo) }.plus(t.badge).filter { it.isNotBlank() }.distinct().forEach { logo(ctx, it, fetch = true) }
         return true
     }
 
@@ -440,7 +471,7 @@ object MatchRepo {
         inFlight = true
         Thread {
             try { if (refreshPlaced(ctx)) com.smrh.zujaj.widget.WidgetUpdater.updateWhere(ctx) { it.id.startsWith("match_") || it.id.startsWith("sport_") } }
-            finally { inFlight = false }
+            finally { inFlight = false; com.smrh.zujaj.widget.Scheduler.liveTick(ctx) }
         }.start()
     }
 }

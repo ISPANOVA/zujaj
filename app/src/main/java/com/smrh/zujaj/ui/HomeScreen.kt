@@ -1,5 +1,10 @@
 package com.smrh.zujaj.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -323,7 +328,11 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
                 Row(Modifier.fillMaxSize().padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) {
                     dests.forEachIndexed { i, d ->
                         val near = 1f - kotlin.math.abs(pos - i).coerceAtMost(1f)
-                        Box(Modifier.width(itemW).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        // touch goes through the sliding gesture above; the screen reader gets a real tab
+                        Box(Modifier.width(itemW).fillMaxHeight().semantics(mergeDescendants = true) {
+                            role = androidx.compose.ui.semantics.Role.Tab; selected = i == tab
+                            onClick { curOnTab(i); true }
+                        }, contentAlignment = Alignment.Center) {
                             Icon(d.icon, tr(d.en, d.ar), tint = lerp(Color.White.copy(alpha = 0.62f), acc, near),
                                 modifier = Modifier.size(24.dp).graphicsLayer { val k = 1f + 0.12f * near; scaleX = k; scaleY = k })
                         }
@@ -647,7 +656,7 @@ fun DiscoverTab(nav: Nav) {
                                 }
                                 Row(Modifier.fillMaxWidth().height(capH).padding(start = 18.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(tr("Editor's pick", "اختيارنا"), color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                        Text(tr("Editor's pick", "اختيارنا"), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         Text(st.name(Prefs.isArabicUi), color = Z.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Z.sub, modifier = Modifier.size(20.dp))
@@ -1035,7 +1044,7 @@ fun PickScreen(nav: Nav, s: Screen.Pick) {
 @Composable
 private fun RoundAction(icon: ImageVector, bg: Color, tint: Color, label: String? = null, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(bg).border(1.dp, Z.line, CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).background(bg).border(1.dp, Z.line, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = tint, modifier = Modifier.size(21.dp)) }
 }
@@ -1055,7 +1064,7 @@ private fun AdUnlockIntro(onDismiss: () -> Unit) {
         Column(Modifier.graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(30.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF2B2140), Z.surface))).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr("NEW", "جديد"), color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 2.sp)
+            Text(tr("NEW", "جديد"), color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(14.dp))
             // lock that opens as the ads fill up
             val opened = step >= need
@@ -1116,7 +1125,8 @@ private fun StarterCard(list: List<WidgetStyle>, gut: androidx.compose.ui.unit.D
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             list.forEach { st ->
-                Box(Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(Rad.m)).background(Backdrops.brush(1)).clickable { nav.go(Screen.Editor(st.id)) }.padding(6.dp),
+                Box(Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(Rad.m)).background(Backdrops.brush(1))
+                    .clickable { nav.go(Screen.Editor(st.id)) }.semantics { contentDescription = st.name(Prefs.isArabicUi) }.padding(6.dp),
                     contentAlignment = Alignment.Center) { WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 1.6f) }
             }
         }
@@ -1161,6 +1171,7 @@ private fun PromoHost(nav: Nav) {
 
 
 /** Home-page notice: Pro and the wallpapers subscription are now one subscription. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, onSubscribe: () -> Unit) {
     var gone by remember { mutableStateOf(false) }
@@ -1183,14 +1194,14 @@ private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, 
                         Text(tr("One subscription for everything", "اشتراك واحد لكل حاجة"), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
                         Text(tr("Pro now includes the wallpapers too", "برو بقى فيه الخلفيات كمان"), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                     }
-                    Box(Modifier.size(30.dp).clip(CircleShape).clickable { gone = true; onClose() }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Close, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { gone = true; onClose() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Close, tr("Close", "اقفل"), tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(tr("All Pro widgets", "كل ويدجت برو"), tr("Wallpapers", "الخلفيات"), tr("No ads", "من غير إعلانات")).forEach {
-                        Text("✓ $it", color = Color(0xFFE7C77A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        Text("✓ $it", color = Color(0xFFE7C77A), fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 9.dp, vertical = 4.dp))
                     }
                 }
@@ -1215,7 +1226,9 @@ private fun StreakCard(gut: androidx.compose.ui.unit.Dp) {
     Row(Modifier.padding(horizontal = gut, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x33FF7A2F), Color(0x14FFD166))))
         .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("🔥", fontSize = 24.sp)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x33FF7A2F)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color(0xFFFF8A4C), modifier = Modifier.size(24.dp))
+        }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             if (on) {
@@ -1224,11 +1237,13 @@ private fun StreakCard(gut: androidx.compose.ui.unit.Dp) {
                 Text(tr("Every Pro widget, $h more hours", "كل ويدجت البرو، فاضل ${h} ساعة"), fontSize = 12.sp, color = Z.sub)
             } else {
                 Text(tr("Day $n of ${gift.GOAL}", "يوم ${n} من ${gift.GOAL}"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
-                Text(tr("Open Zujaj 7 days in a row → all Pro widgets free for 24 h", "افتح زجاج ٧ أيام ورا بعض ← كل ويدجت البرو ببلاش ٢٤ ساعة"), fontSize = 12.sp, color = Z.sub)
+                Text(tr("Open Zujaj 7 days in a row → all Pro widgets free for 24 h", "افتح زجاج ٧ أيام ورا بعض ← كل ويدجت البرو ببلاش ٢٤ ساعة"), fontSize = 12.sp, lineHeight = 18.sp, color = Z.sub)
+                // one bar per day, under the words so they never run into each other
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(gift.GOAL) { i -> Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (i < n) Color(0xFFFF7A2F) else Z.tint(0.14f))) }
+                }
             }
-        }
-        if (!on) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            repeat(gift.GOAL) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i < n) Color(0xFFFF7A2F) else Z.line)) }
         }
     }
 }

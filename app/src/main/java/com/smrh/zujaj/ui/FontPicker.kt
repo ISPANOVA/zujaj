@@ -1,5 +1,7 @@
 package com.smrh.zujaj.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,9 +86,11 @@ fun ClockFontGrid(cfg: WidgetConfig, onChange: (WidgetConfig) -> Unit, onPro: ()
                                     color = if (sel) accent else Z.text, textAlign = TextAlign.Center, lineHeight = 30.sp)
                             }
                             Spacer(Modifier.height(2.dp))
-                            Text(f?.label ?: tr("design's face", "خط التصميم"), fontSize = 9.sp, color = Z.sub, maxLines = 1)
+                            Text(f?.label ?: tr("design's face", "خط التصميم"), fontSize = 12.sp, color = Z.sub, maxLines = 1)
                         }
-                        if (locked) ProBadge(Modifier.align(Alignment.TopEnd).padding(5.dp))
+                        // a small crown in the corner: the PRO label covered the digits it was advertising
+                        if (locked) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.WorkspacePremium, "Pro", tint = Z.pro,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(15.dp))
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

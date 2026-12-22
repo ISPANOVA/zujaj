@@ -1,5 +1,7 @@
 package com.smrh.zujaj
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
@@ -55,7 +57,8 @@ open class AuditTest {
         ).filter { names == null || it.first in names!! }
         rule.mainClock.autoAdvance = false
         val nav = Nav(Screen.Home)
-        rule.setContent { ZujajTheme { Root(nav) } }
+        // keyed on the language like the real activity, so Arabic is laid out right to left
+        rule.setContent { val v by Prefs.version.collectAsState(); androidx.compose.runtime.key(v.coerceAtMost(0), Prefs.uiLang) { ZujajTheme { Root(nav) } } }
         val rep = StringBuilder()
         val seen = HashSet<String>()
         for (lang in langs) for ((name, s) in screens) {

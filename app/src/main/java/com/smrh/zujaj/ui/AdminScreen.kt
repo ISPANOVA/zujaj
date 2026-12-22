@@ -416,7 +416,7 @@ private fun CodesAdmin() {
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { code = Codes.randomCode() }) { Icon(Icons.Rounded.Casino, null, tint = LocalAccent.current) }
+                    IconButton(onClick = { code = Codes.randomCode() }) { Icon(Icons.Rounded.Casino, tr("Random code", "كود عشوائي"), tint = LocalAccent.current) }
                 }
                 Divider()
                 Text(tr("Unlocks", "الكود بيفتح"), color = Z.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
@@ -474,7 +474,7 @@ private fun CodesAdmin() {
         item {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Codes", "الأكواد") + (codes?.let { " · ${it.size}" } ?: ""), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { reload++ }) { Icon(Icons.Rounded.Refresh, null, tint = Z.sub) }
+                IconButton(onClick = { reload++ }) { Icon(Icons.Rounded.Refresh, tr("Refresh", "تحديث"), tint = Z.sub) }
             }
             if (err != null) Text(err ?: "", color = Color(0xFFE5484D), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp))
             if (codes == null && err == null) Text(tr("Loading…", "بيحمّل…"), color = Z.sub, modifier = Modifier.padding(22.dp))
@@ -575,8 +575,8 @@ private fun CodeCard(c: RedeemCode, onCopy: () -> Unit, onActive: (Boolean) -> U
                 Icon(Icons.Rounded.Groups, null, tint = LocalAccent.current, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp)); Text(tr("Users", "المستخدمين"), color = LocalAccent.current, fontSize = 13.sp)
             }
-            IconButton(onClick = onCopy) { Icon(Icons.Rounded.ContentCopy, null, tint = Z.text) }
-            IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, null, tint = Color(0xFFE5484D)) }
+            IconButton(onClick = onCopy) { Icon(Icons.Rounded.ContentCopy, tr("Copy", "نسخ"), tint = Z.text) }
+            IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, tr("Delete", "مسح"), tint = Color(0xFFE5484D)) }
         }
     }
 }
@@ -602,7 +602,7 @@ private fun CodeUsersDialog(code: String, onDismiss: () -> Unit) {
                     Text(tr("Users of", "مستخدمين") + " " + code, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace)
                     list?.let { l -> Text(tr("${l.count { !it.revoked }} active · ${l.count { it.revoked }} revoked", "${l.count { !it.revoked }} شغال · ${l.count { it.revoked }} ملغي"), color = Z.sub, fontSize = 12.sp) }
                 }
-                IconButton(onClick = { reload++ }) { Icon(Icons.Rounded.Refresh, null, tint = Z.sub) }
+                IconButton(onClick = { reload++ }) { Icon(Icons.Rounded.Refresh, tr("Refresh", "تحديث"), tint = Z.sub) }
             }
             Spacer(Modifier.height(8.dp))
             if (err != null) Text(err ?: "", color = Color(0xFFE5484D), fontSize = 12.sp)
