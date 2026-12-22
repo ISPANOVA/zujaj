@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.smrh.zujaj.LiveScoreTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-22T10:14:07.720Z" hostname="runnervmee2he" time="25.659">
+  <properties/>
+  <testcase name="reallyLiveMatchMoves" classname="com.smrh.zujaj.LiveScoreTest" time="20.769"/>
+  <testcase name="quietBetweenMatches" classname="com.smrh.zujaj.LiveScoreTest" time="3.082"/>
+  <testcase name="stuckScoreCatchesUpByItself" classname="com.smrh.zujaj.LiveScoreTest" time="1.807"/>
+  <system-out><![CDATA[no match live now in the followed leagues
+next match Espanyol-Barcelona at Sat Jan 02 20:00:00 UTC 2027, next look Sat Jan 02 19:58:05 UTC 2027
+real: LaLiga Barcelona 3-0 Real Sociedad
+widget now: 3-0 (post)
+]]></system-out>
+  <system-err><![CDATA[Intent = Intent { act=com.smrh.zujaj.LIVE cmp=com.smrh.zujaj.debug/com.smrh.zujaj.widget.SystemEventsReceiver }; Matching wrappers: [Wrapper[receiver=[com.smrh.zujaj.widget.SystemEventsReceiver@b29d755], context=[android.app.ContextImpl@7e191491], intentFilter=[android.content.IntentFilter@12b31d3e]]]
+]]></system-err>
+</testsuite>

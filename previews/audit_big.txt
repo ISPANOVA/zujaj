@@ -1,0 +1,3 @@
+SMALL    ar cat_clock  touch 41x55 drawn 17x55  'صغيرة'
+SMALL    ar ed_team  touch 34x82 drawn 10x75  'ألافيس'
+SMALL    ar ed_xl  touch 34x70 drawn 10x46  'ألافيس'
