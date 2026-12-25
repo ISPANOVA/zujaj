@@ -1,0 +1,7 @@
+kmp/**/build/
+kmp/.gradle/
+kmp/.kotlin/
+zassets/
+__pycache__/
+*.xcodeproj
+build/

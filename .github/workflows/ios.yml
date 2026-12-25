@@ -1,0 +1,64 @@
+name: iOS
+on:
+  push: { branches: [main], paths: ["ios/**", "app/src/main/**", ".github/workflows/ios.yml"] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ios:
+    if: contains(github.event.head_commit.message, '[ios') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx5g -XX:+UseParallelGC"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - uses: actions/cache@v4
+        with: { path: ~/.konan, key: konan-2.2.21 }
+      - run: brew install xcodegen ldid
+      - name: Kotlin frameworks for the iPhone
+        run: |
+          python3 ios/sync.py
+          cd ios/kmp && gradle --console=plain :appkit:linkReleaseFrameworkIosArm64 :widgetkit:linkReleaseFrameworkIosArm64
+      - name: Kotlin frameworks for the simulator
+        run: cd ios/kmp && gradle --console=plain :appkit:linkReleaseFrameworkIosSimulatorArm64 :widgetkit:linkReleaseFrameworkIosSimulatorArm64
+      - name: Xcode project
+        run: cd ios && xcodegen generate && xcodebuild -version && xcrun simctl list devices available | head -40
+      - name: Build for the iPhone
+        run: |
+          cd ios
+          xcodebuild -project Zujaj.xcodeproj -scheme Zujaj -configuration Release -sdk iphoneos -derivedDataPath build/dd ZUJAJ_TRIAL=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > build.log 2>&1 || { grep -E "error:|Undefined|ld:" -A3 build.log | head -80; tail -40 build.log; exit 1; }
+          APP=$(find build/dd/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app"); echo "$APP"
+          # a bare signature that carries the shared-folder permission, so Sideloadly / AltStore keep it
+          ldid -Swidgets/Widgets.entitlements "$APP/PlugIns/ZujajWidgets.appex/ZujajWidgets"
+          ldid -Sapp/Zujaj.entitlements "$APP/Zujaj"
+          mkdir -p out/Payload && cp -R "$APP" out/Payload/ && (cd out && zip -qr Zujaj-iPhone.ipa Payload && rm -rf Payload)
+          ls -la out "$APP" "$APP/PlugIns/ZujajWidgets.appex"
+      - uses: actions/upload-artifact@v4
+        with: { name: Zujaj-iPhone, path: ios/out/Zujaj-iPhone.ipa }
+      - name: Try it on the simulator
+        id: sim
+        continue-on-error: true
+        run: |
+          cd ios
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "device $DEV"
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcodebuild -project Zujaj.xcodeproj -scheme Zujaj -configuration Release -destination "id=$DEV" -derivedDataPath build/sim ZUJAJ_TRIAL=YES -resultBundlePath build/r.xcresult test > test.log 2>&1; R=$?
+          grep -E "error:|Undefined|passed|failed|Test Case" test.log | head -60
+          mkdir -p shots && xcrun xcresulttool export attachments --path build/r.xcresult --output-path shots || true
+          xcrun simctl spawn "$DEV" log show --last 25m --style compact --predicate 'process == "ZujajWidgets" OR process == "Zujaj" OR (process == "chronod" AND eventMessage CONTAINS[c] "zujaj")' > shots/log.txt 2>&1 || true
+          cp -R ~/Library/Logs/DiagnosticReports shots/crashes 2>/dev/null || true; cp test.log shots/
+          xcrun simctl shutdown "$DEV"; exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-shots, path: ios/shots }
+      - name: Publish
+        if: contains(github.event.head_commit.message, '[ios release')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete ios-latest -y --cleanup-tag || true
+          gh release create ios-latest ios/out/Zujaj-iPhone.ipa --title "Zujaj for iPhone (trial copy)" --notes "Install with Sideloadly or AltStore and a free Apple ID. Needs iOS 17 or newer."
