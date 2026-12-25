@@ -1,12 +1,12 @@
 name: iOS app
 # Xcode's part: needs the Kotlin frameworks of an "iOS" run (its id), so a Swift change doesn't rebuild them.
 on:
-  workflow_call: { inputs: { run: { type: string, required: true }, publish: { type: boolean, default: false }, only: { type: string, default: "" } } }
-  workflow_dispatch: { inputs: { run: { type: string, required: true }, publish: { type: boolean, default: false }, only: { type: string, default: "" } } }
+  workflow_call: { inputs: { run: { type: string, required: true }, publish: { type: boolean, default: false }, only: { type: string, default: "" }, mac: { type: string, default: "macos-15" } } }
+  workflow_dispatch: { inputs: { run: { type: string, required: true }, publish: { type: boolean, default: false }, only: { type: string, default: "" }, mac: { type: string, default: "macos-15" } } }
 permissions: { contents: write, actions: read }
 jobs:
   phone:
-    if: inputs.only != 'sim'
+    if: inputs.only != 'sim' && inputs.only != 'diag'
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -36,8 +36,8 @@ jobs:
           gh release create ios-latest ios/out/Zujaj-iPhone.ipa --title "Zujaj for iPhone (trial copy)" --notes "Install with Sideloadly or AltStore and a free Apple ID. Needs iOS 17 or newer."
 
   simulator:
-    if: inputs.only != 'phone'
-    runs-on: macos-26
+    if: inputs.only != 'phone' && inputs.only != 'diag'
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -62,3 +62,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-shots, path: ios/shots }
+
+  diag:
+    if: inputs.only == 'diag'
+    runs-on: macos-26
+    steps:
+      - run: |
+          S=$(xcrun --sdk iphonesimulator --show-sdk-path); cd "$S/System/Library/Frameworks"
+          grep -rl PHPickerViewController . | head -20
+          ls PhotosUI.framework PhotosUI.framework/Headers PhotosUI.framework/Modules; cat PhotosUI.framework/Modules/module.modulemap PhotosUI.framework/Headers/PhotosUI.h; head -40 PhotosUI.framework/Headers/PHPicker.h
+          printf 'import PhotosUI\nlet a: PHPickerViewController? = nil\n' > /tmp/a.swift; xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios17.0-simulator /tmp/a.swift && echo OK
