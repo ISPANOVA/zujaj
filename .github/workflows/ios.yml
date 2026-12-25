@@ -7,19 +7,19 @@ concurrency: { group: ios, cancel-in-progress: true }
 jobs:
   kotlin:
     if: contains(github.event.head_commit.message, '[ios') || github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: app-phone, task: ":appkit:linkReleaseFrameworkIosArm64", dir: appkit/build/bin/iosArm64/releaseFramework }
-          - { name: widget-phone, task: ":widgetkit:linkReleaseFrameworkIosArm64", dir: widgetkit/build/bin/iosArm64/releaseFramework }
-          - { name: app-sim, task: ":appkit:linkDebugFrameworkIosSimulatorArm64", dir: appkit/build/bin/iosSimulatorArm64/debugFramework }
-          - { name: widget-sim, task: ":widgetkit:linkDebugFrameworkIosSimulatorArm64", dir: widgetkit/build/bin/iosSimulatorArm64/debugFramework }
+          - { name: app-phone, os: macos-26, task: ":appkit:linkReleaseFrameworkIosArm64", dir: appkit/build/bin/iosArm64/releaseFramework }
+          - { name: widget-phone, os: macos-14, task: ":widgetkit:linkReleaseFrameworkIosArm64", dir: widgetkit/build/bin/iosArm64/releaseFramework }
+          - { name: app-sim, os: macos-15-intel, task: ":appkit:linkDebugFrameworkIosSimulatorArm64", dir: appkit/build/bin/iosSimulatorArm64/debugFramework }
+          - { name: widget-sim, os: macos-15, task: ":widgetkit:linkDebugFrameworkIosSimulatorArm64", dir: widgetkit/build/bin/iosSimulatorArm64/debugFramework }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.14.3" }

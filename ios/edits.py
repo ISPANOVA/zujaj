@@ -96,6 +96,8 @@ EDITS = {
         cut('                RowBase(tr("Keep widgets up to date"', '                RowBase(tr("Music access"', ""),
         rep('tr("Music access", "الوصول للميديا"), sub = if', 'tr("Apple Music", "أبل ميوزك"), sub = if'),
         rep('                RowBase(tr("Refresh all widgets", "تحديث كل الويدجت")', '                GlassRow()\n                Divider()\n                RowBase(tr("Refresh all widgets", "تحديث كل الويدجت")'),
+        sub(r"\\n\\nADS\\n.*?(?=\\n\\nUSAGE)", ""), sub(r"\\n\\nالإعلانات\\n.*?(?=\\n\\nإحصائيات)", ""),
+        rep("Purchases are handled by Google Play.", "Purchases are handled by the App Store."), rep("عن طريق جوجل بلاي.", "عن طريق الآب ستور."),
         rep('Uri.parse("https://play.google.com/store/account/subscriptions?package=${ctx.packageName}")', 'Uri.parse("https://apps.apple.com/account/subscriptions")'),
         rep('runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ctx.packageName}"))) }', "zcompat.Host.review()"),
         rep("in Google Play", "in the App Store"), rep("من جوجل بلاي", "من الآب ستور"), rep("Opening Google Play…", "Opening the App Store…"), rep("بنفتح جوجل بلاي…", "بنفتح الآب ستور…"),
