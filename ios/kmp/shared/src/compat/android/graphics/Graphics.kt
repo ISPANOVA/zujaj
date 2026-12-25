@@ -291,6 +291,8 @@ class Typeface internal constructor(internal val sk: SkTypeface, val style: Int 
         private fun system(s: FontStyle): SkTypeface = FontMgr.default.matchFamilyStyle(null, s) ?: FontMgr.default.legacyMakeTypeface("", s) ?: SkTypeface.makeEmpty()
         fun create(t: Typeface?, style: Int): Typeface = if (style and BOLD != 0 && t != null) Typeface(t.sk, style, true) else if (style and BOLD != 0) DEFAULT_BOLD else t ?: DEFAULT
         fun create(family: String?, style: Int): Typeface = if (style and BOLD != 0) DEFAULT_BOLD else DEFAULT
+        /** the file stays on disk and is read as needed */
+        fun fromFile(p: String): Typeface? = FontMgr.default.makeFromFile(p, 0)?.let { Typeface(it) }
         fun fromBytes(b: ByteArray): Typeface? = FontMgr.default.makeFromData(Data.makeFromBytes(b))?.let { Typeface(it) }
     }
 }
@@ -586,7 +588,7 @@ class Bitmap internal constructor(internal val sk: SkBitmap, private var opaqueH
     }
     internal var alphaOnly = false
     fun compress(f: CompressFormat, q: Int, o: java.io.OutputStream): Boolean { o.write(encode(f, q) ?: return false); return true }
-    fun encode(f: CompressFormat, q: Int): ByteArray? = image().encodeToData(f.sk, q)?.bytes
+    fun encode(f: CompressFormat, q: Int): ByteArray? = image().encodeToData(f.sk, q)?.let { d -> d.bytes.also { d.close() } }
     fun sameAs(o: Bitmap) = width == o.width && height == o.height && IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }.contentEquals(IntArray(width * height).also { o.getPixels(it, 0, width, 0, 0, width, height) })
 
     companion object {

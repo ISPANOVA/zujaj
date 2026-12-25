@@ -40,13 +40,12 @@ final class HomeScreenTests: XCTestCase {
             sleep(3)
             let done = sb.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() }
             sleep(14); shot("sb_home_\(page)")
+            if page == 0 { // the beads are the small widget now in the corner: three presses count three
+                for _ in 0..<3 { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)).tap(); sleep(4) }
+                shot("sb_pressed")
+            }
         }
         sleep(75); shot("sb_home_minute_later")
-        // press the beads (small widget) three times
-        let w = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'المسبحة'")).firstMatch
-        print("HOME", sb.debugDescription.prefix(9000))
-        print("BEADS", w.exists, w.frame)
-        if w.exists { for _ in 0..<3 { w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3) } }
         shot("sb_after_taps")
     }
 }

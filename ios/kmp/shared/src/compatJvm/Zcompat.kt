@@ -12,3 +12,4 @@ fun device() = Device(76, false, 256_000_000_000, 98_000_000_000, 8_000_000_000,
 object Place { fun allowed() = false; fun now(): Pair<Double, Double>? = null; fun city(a: Double, b: Double, l: String): String? = null }
 object Notes { fun plan(group: String, list: List<Triple<Long, String, String>>) {}; fun now(id: Int, title: String, body: String, open: String) {} }
 object Music { class Song(val title: String, val artist: String, val length: Long, val at: Long, val playing: Boolean, val key: String); fun allowed() = false; fun now(): Song? = null; fun art(): ByteArray? = null; fun command(c: String) {}; fun ask(done: (Boolean) -> Unit) = done(false) }
+fun assetPath(name: String): String? = java.io.File(assetRoot, name).takeIf { it.exists() }?.path

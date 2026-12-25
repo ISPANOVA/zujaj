@@ -40,7 +40,7 @@ jobs:
       matrix:
         include:
           - { name: app-sim, os: macos-15-intel, task: ":appkit:linkDebugFrameworkIosSimulatorArm64", dir: appkit/build/bin/iosSimulatorArm64/debugFramework }
-          - { name: widget-sim, os: macos-15, task: ":widgetkit:linkDebugFrameworkIosSimulatorArm64", dir: widgetkit/build/bin/iosSimulatorArm64/debugFramework }
+          - { name: widget-sim, os: macos-15, task: ":widgetkit:linkReleaseFrameworkIosSimulatorArm64", dir: widgetkit/build/bin/iosSimulatorArm64/releaseFramework }
     steps: *link
 
   xcode:

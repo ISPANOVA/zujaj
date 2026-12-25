@@ -60,7 +60,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smrh.zujaj.widgets
-        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/widgetkit/build/bin/$(KOTLIN_TARGET)"
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/widgetkit/build/bin/$(KOTLIN_TARGET:dir)/releaseFramework"
         OTHER_LDFLAGS: "$(inherited) -framework ZujajDraw -lc++"
         CODE_SIGN_ENTITLEMENTS: widgets/Widgets.entitlements
         SKIP_INSTALL: YES

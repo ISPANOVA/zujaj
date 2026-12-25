@@ -94,11 +94,8 @@ fun <K, V> Map<K, V>.getOrDefault(k: K, d: V): V = this[k] ?: d
 fun monotonic(): Long = System.nanoTime()
 class Lock { private val l = NSRecursiveLock(); fun <T> run(b: () -> T): T { l.lock(); try { return b() } finally { l.unlock() } } }
 /** Files shipped with the app: fonts and translations. The widget reads the app's own copy instead of carrying a second one. */
-fun asset(name: String): ByteArray? {
-    val b = NSBundle.mainBundle.bundlePath
-    val p = listOf("$b/zassets/$name", "$b/../../zassets/$name").firstOrNull { NSFileManager.defaultManager.fileExistsAtPath(it) } ?: return null
-    return with(java.io.File(p)) { runCatching { readBytes() }.getOrNull() }
-}
+fun assetPath(name: String): String? { val b = NSBundle.mainBundle.bundlePath; return listOf("$b/zassets/$name", "$b/../../zassets/$name").firstOrNull { NSFileManager.defaultManager.fileExistsAtPath(it) } }
+fun asset(name: String): ByteArray? = assetPath(name)?.let { p -> runCatching { java.io.File(p).readBytes() }.getOrNull() }
 /** Settings shared by the app and its widgets. */
 object Store {
     private val d: NSUserDefaults by lazy { if (Storage.shared) NSUserDefaults(suiteName = Storage.group) else NSUserDefaults.standardUserDefaults }

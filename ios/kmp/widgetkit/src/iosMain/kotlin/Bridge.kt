@@ -47,7 +47,8 @@ object ZujajDrawing {
     private val ctx get() = Host.context
     private fun start(scale: Double) {
         Host.density = scale.toFloat(); if (up) return; up = true
-        ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Host.pictureCache = 2 * 1024 * 1024; Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached(); Host.testing = Prefs.getString("ios_test") == "1"
+        val base = used()
+        ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Host.pictureCache = 2 * 1024 * 1024; Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached(); Host.testing = Prefs.getString("ios_test") == "1"; note("start, $base before")
     }
     /** family: 0 small, 1 medium, 2 large, 3 the wide lock-screen one, 4 the round lock-screen one */
     private fun fits(s: Shape, family: Int) = when (family) { 0, 4 -> s == Shape.SMALL; 1, 3 -> s == Shape.WIDE || s == Shape.BANNER; else -> s == Shape.LARGE || s == Shape.XL || s == Shape.TALL }
@@ -122,7 +123,9 @@ object ZujajDrawing {
         val shots = ArrayList<ShotInfo>(); var hits: List<HitInfo> = emptyList()
         val n = if (only) 1 else if (moves) (if (family == 2) 40 else 60) / (1 + level) else 1
         val dens = scale.toFloat().coerceAtMost(if (family == 2) (if (moves) 2f else 2.4f) else if (moves) 2.5f else 3f) * floatArrayOf(1f, 0.8f, 0.6f, 0.45f)[level]
-        for (i in 0 until n) kotlinx.cinterop.autoreleasepool {
+        val begun = monotonic()
+        // a slow phone gets a shorter timeline rather than a late one
+        for (i in 0 until n) if (i < 2 || monotonic() - begun < 9_000_000_000L) kotlinx.cinterop.autoreleasepool {
             val at = if (i == 0) stamp else (stamp / 60_000 + i) * 60_000 + 20
             Clock.ahead = at - stamp + if (i == 0) 0 else 30
             try {
@@ -136,14 +139,15 @@ object ZujajDrawing {
             } finally { Clock.ahead = 0 }
             if (i % 4 == 0) GC.collect(); if (i % 20 == 0) note("shot $i of $n ${cfg.styleId}")
         }
-        busy.delete(); GC.collect(); note("done")
+        busy.delete(); GC.collect(); if (shots.size > 9 && level > 0) { val ok = File(dir, "ok"); val c = (runCatching { ok.readText().trim().toInt() }.getOrDefault(0) + 1) % 20; ok.writeText("$c"); if (c == 0) lv.writeText("${level - 1}") }
+        note("${shots.size} shots in ${(monotonic() - begun) / 1_000_000} ms"); note("done")
         // redraw: at the end of the drawn minutes; for the rest when their data gets old or a prayer begins
         val next = runCatching { com.smrh.zujaj.data.PrayerRepo.today().next.time + 1000 }.getOrDefault(Long.MAX_VALUE)
         val midnight = java.time.LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000
         val live = cfg.styleId.startsWith("match_") || cfg.styleId.startsWith("sport_")
         val hot = live && runCatching { com.smrh.zujaj.data.LiveScores.nextCheck(ctx) }.getOrNull()?.let { it - stamp < 60_000 } == true
         val every = when { hot -> 5; live -> 30; Upd.SYSTEM in st.upd -> 20; Upd.WEATHER in st.upd -> 40; else -> 120 } * 60_000L
-        val re = if (moves) minOf(stamp + (n - 2).coerceAtLeast(1) * 60_000L, stamp + maxOf(every, 30 * 60_000L)) else minOf(stamp + every, next, midnight)
+        val re = if (moves) minOf(stamp + (shots.size - 2).coerceAtLeast(1) * 60_000L, stamp + maxOf(every, 30 * 60_000L)) else minOf(stamp + every, next, midnight)
         return PlanInfo(shots, hits, if (locked) "zujaj://open/paywall" else tap(cfg, st, wid), re / 1000.0, st.name(ar), if (spot > 0 && family < 3) behind(spot, family, w, h, dir, stamp) else null)
     }
 
