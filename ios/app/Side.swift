@@ -1,4 +1,5 @@
 import UIKit
+import Photos
 import PhotosUI
 import ContactsUI
 import Vision
@@ -91,7 +92,7 @@ final class Side: NSObject, PhoneSide, PHPickerViewControllerDelegate, CNContact
     // MARK: widgets, rating
     func reloadWidgets() { WidgetCenter.shared.reloadAllTimelines() }
     func review() {
-        if let s = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene { AppStore.requestReview(in: s) }
+        if let s = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene { Task { @MainActor in AppStore.requestReview(in: s) } }
     }
 
     // MARK: the App Store (StoreKit 2)
