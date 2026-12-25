@@ -80,7 +80,8 @@ struct Provider: AppIntentTimelineProvider {
         return await empty()
     }
     func timeline(for c: ChooseDesign, in x: Context) async -> Timeline<Shot> {
-        await drawing { ZujajDrawing.shared.refresh() }
+        let id = Int32(c.design?.id ?? 0), fam = index(x.family)
+        await drawing { ZujajDrawing.shared.refresh(id: id, family: fam) }
         guard let p = await plan(c, x, only: false), !p.shots.isEmpty else { return Timeline(entries: [await empty()], policy: .never) }
         return Timeline(entries: p.shots, policy: .after(p.next))
     }

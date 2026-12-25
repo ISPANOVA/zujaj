@@ -58,6 +58,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         UNUserNotificationCenter.current().delegate = self
         ZujajCoreApp.shared.start(side: side, test: test, trial: trial)
         if test {
+            ZujajCoreApp.shared.set(key: "ios_test", value: "1")
             if let l = env["ZUJAJ_LANG"] { ZujajCoreApp.shared.set(key: "app_lang", value: l) }
             if env["ZUJAJ_SKIP"] == "1" { for k in ["onboarded", "loc_asked", "starter_done", "merged_seen"] { ZujajCoreApp.shared.set(key: k, value: "1") } }
             if let s = env["ZUJAJ_SEED"] { ZujajCoreApp.shared.seed(ids: s.split(separator: ",").map(String.init)) }

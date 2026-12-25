@@ -25,7 +25,14 @@ import com.smrh.zujaj.widget.Scheduler
 import com.smrh.zujaj.widget.WidgetActions
 import com.smrh.zujaj.widget.WidgetParts
 import com.smrh.zujaj.widget.WidgetUpdater
+import com.smrh.zujaj.catalog.Upd
+import kotlin.native.runtime.GC
+import kotlinx.cinterop.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import platform.darwin.*
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the WidgetKit extension asks for. */
@@ -40,7 +47,7 @@ object ZujajDrawing {
     private val ctx get() = Host.context
     private fun start(scale: Double) {
         Host.density = scale.toFloat(); if (up) return; up = true
-        ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached()
+        ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Host.pictureCache = 2 * 1024 * 1024; Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached(); Host.testing = Prefs.getString("ios_test") == "1"
     }
     /** family: 0 small, 1 medium, 2 large, 3 the wide lock-screen one, 4 the round lock-screen one */
     private fun fits(s: Shape, family: Int) = when (family) { 0, 4 -> s == Shape.SMALL; 1, 3 -> s == Shape.WIDE || s == Shape.BANNER; else -> s == Shape.LARGE || s == Shape.XL || s == Shape.TALL }
@@ -55,8 +62,28 @@ object ZujajDrawing {
         val all = WidgetUpdater.allIds(ctx).reversed()
         return all.firstNotNullOfOrNull { i -> ok(i)?.takeIf { fits(Catalog.byId(it.second.styleId)!!.shape, family) } } ?: all.firstNotNullOfOrNull { ok(it) }
     }
-    /** Fresh weather, scores… Blocking, a few seconds at most. */
-    fun refresh() { start(3.0); runBlocking { withTimeoutOrNull(12_000) { Scheduler.refresh(ctx, redraw = false) } } }
+    /**
+     * Fresh weather and scores for this widget. Blocking, a few seconds at most, and only when the design shows any and the
+     * last look is a while ago: a press on the beads must answer at once.
+     */
+    fun refresh(id: Int, family: Int) {
+        start(3.0)
+        val st = pick(id, family)?.let { Catalog.byId(it.second.styleId) } ?: return
+        val match = st.id.startsWith("match_") || st.id.startsWith("sport_"); val sky = Upd.WEATHER in st.upd
+        val stamp = "ios_ref_" + if (match) "m" else "w"; val now = System.currentTimeMillis()
+        if (!match && !sky || now - (Prefs.getString(stamp).toLongOrNull() ?: 0L) < (if (match) 4 else 20) * 60_000L) return
+        Prefs.setString(stamp, now.toString())
+        runBlocking { withTimeoutOrNull(9_000) { withContext(Dispatchers.IO) {
+            if (sky) runCatching { Scheduler.refreshWeatherIfNeeded(ctx) }
+            if (match) { runCatching { com.smrh.zujaj.data.LiveScores.poll(ctx) }; if (free() > 14) runCatching { com.smrh.zujaj.data.MatchRepo.refreshPlaced(ctx) }; GC.collect(); if (free() > 14) runCatching { com.smrh.zujaj.data.LeagueRepo.refreshPlaced(ctx) } }
+        } } }
+        GC.collect(); note("refresh")
+    }
+    /** iOS stops a widget that uses more than about 30 MB: megabytes in use, and still free (a lot on the simulator) */
+    private fun <T> memory(b: (task_vm_info_data_t) -> T): T = memScoped { val i = alloc<task_vm_info_data_t>(); val c = alloc<UIntVar>(); c.value = (sizeOf<task_vm_info_data_t>() / 4).toUInt(); task_info(mach_task_self_, TASK_VM_INFO.toUInt(), i.ptr.reinterpret(), c.ptr); b(i) }
+    private fun used(): Long = memory { it.phys_footprint.toLong() shr 20 }
+    private fun free(): Long = memory { it.limit_bytes_remaining.toLong() shr 20 }.let { if (it <= 0L) 999 else it }
+    private fun note(what: String) { if (Host.testing) platform.Foundation.NSLog("ZUJAJ $what: ${used()} MB used, ${free()} free") }
 
     private fun moving(st: com.smrh.zujaj.catalog.WidgetStyle, cfg: WidgetConfig): Boolean {
         // drawn once now and once a minute later: a design that differs carries the time
@@ -84,13 +111,17 @@ object ZujajDrawing {
         val cfg = if (family >= 3) own.copy(bg = false, color1 = -1, color2 = 0xCCFFFFFF.toInt()) else own.copy(corner = (24 / u).toInt().coerceIn(12, 40).coerceAtMost(maxOf(own.corner, 20)))
         val dir = File("/zujaj/cache/w_$slot").also { it.mkdirs() }
         val stamp = System.currentTimeMillis()
+        // the last drawing never finished: iOS stopped it for memory, so draw smaller this time
+        val busy = File(dir, "busy"); val lv = File(dir, "level"); var level = runCatching { lv.readText().trim().toInt() }.getOrDefault(0)
+        if (busy.exists() && stamp - busy.lastModified() > 5_000) { level = (level + 1).coerceAtMost(3); lv.writeText(level.toString()) }
+        busy.writeText("1")
         val old = dir.listFiles()?.filter { stamp - it.lastModified() > 3 * 3600_000L }
         old?.forEach { it.delete() }
         val locked = Flags.locked(st)
         val moves = !locked && !only && moving(st, cfg)
         val shots = ArrayList<ShotInfo>(); var hits: List<HitInfo> = emptyList()
-        val n = if (only) 1 else if (moves) (if (family == 2) 40 else 60) else 1
-        val dens = scale.toFloat().coerceAtMost(if (!moves) 3f else if (family == 2) 2f else 2.5f)
+        val n = if (only) 1 else if (moves) (if (family == 2) 40 else 60) / (1 + level) else 1
+        val dens = scale.toFloat().coerceAtMost(if (family == 2) (if (moves) 2f else 2.4f) else if (moves) 2.5f else 3f) * floatArrayOf(1f, 0.8f, 0.6f, 0.45f)[level]
         for (i in 0 until n) kotlinx.cinterop.autoreleasepool {
             val at = if (i == 0) stamp else (stamp / 60_000 + i) * 60_000 + 20
             Clock.ahead = at - stamp + if (i == 0) 0 else 30
@@ -103,13 +134,15 @@ object ZujajDrawing {
                 if (i == 0 && !locked) hits = r.hits.map { hit -> val b = hit.rect; val k = r.scale; info(b.left / k, b.top / k, b.width() / k, b.height() / k, hit.action, wid) }
                 if (pic !== r.bitmap) pic.recycle(); r.bitmap.recycle(); r.fx?.recycle()
             } finally { Clock.ahead = 0 }
+            if (i % 4 == 0) GC.collect(); if (i % 20 == 0) note("shot $i of $n ${cfg.styleId}")
         }
+        busy.delete(); GC.collect(); note("done")
         // redraw: at the end of the drawn minutes; for the rest when their data gets old or a prayer begins
         val next = runCatching { com.smrh.zujaj.data.PrayerRepo.today().next.time + 1000 }.getOrDefault(Long.MAX_VALUE)
         val midnight = java.time.LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000
         val live = cfg.styleId.startsWith("match_") || cfg.styleId.startsWith("sport_")
         val hot = live && runCatching { com.smrh.zujaj.data.LiveScores.nextCheck(ctx) }.getOrNull()?.let { it - stamp < 60_000 } == true
-        val every = when { hot -> 5; live -> 30; com.smrh.zujaj.catalog.Upd.SYSTEM in st.upd -> 20; com.smrh.zujaj.catalog.Upd.WEATHER in st.upd -> 40; else -> 120 } * 60_000L
+        val every = when { hot -> 5; live -> 30; Upd.SYSTEM in st.upd -> 20; Upd.WEATHER in st.upd -> 40; else -> 120 } * 60_000L
         val re = if (moves) minOf(stamp + (n - 2).coerceAtLeast(1) * 60_000L, stamp + maxOf(every, 30 * 60_000L)) else minOf(stamp + every, next, midnight)
         return PlanInfo(shots, hits, if (locked) "zujaj://open/paywall" else tap(cfg, st, wid), re / 1000.0, st.name(ar), if (spot > 0 && family < 3) behind(spot, family, w, h, dir, stamp) else null)
     }

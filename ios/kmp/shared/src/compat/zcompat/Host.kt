@@ -31,6 +31,8 @@ object Host {
     var askNotifications: ((Boolean) -> Unit) -> Unit = { it(false) }
     var notificationsAllowed: () -> Boolean = { false }
     var reloadWidgets: () -> Unit = {}
+    /** bytes kept for team badges and photos (little in a widget) */
+    var pictureCache = 12 * 1024 * 1024
     /** automatic screenshots: nothing is counted */
     var testing = false
     var icon: (Int) -> Unit = {}

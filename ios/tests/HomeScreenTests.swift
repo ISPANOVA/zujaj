@@ -9,6 +9,9 @@ final class HomeScreenTests: XCTestCase {
         for (n, open) in [("home", ""), ("cat", "cat:PRAYER"), ("editor", "style:prayer_hub"), ("sets", "sets"), ("walls", "wallpapers"), ("settings", "settings"), ("tutorial", "tutorial")] {
             app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_OPEN": open]
             app.launch(); sleep(n == "home" ? 9 : 7); shot("app_" + n)
+            if n == "editor" {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.917)).tap(); sleep(3); shot("app_saved")
+            }
         }
         app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "en"]
         app.launch(); sleep(6); shot("app_first")
@@ -16,7 +19,7 @@ final class HomeScreenTests: XCTestCase {
 
     func testWidgets() {
         let app = XCUIApplication()
-        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_SEED": "match_hub,sig_beads,prayer_hub,digital_neon,clock_classic"]
+        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_SEED": "clock_classic,prayer_hub,match_hub,digital_neon,sig_beads"]
         app.launch(); sleep(6)
         XCUIDevice.shared.press(.home); sleep(2)
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -36,13 +39,14 @@ final class HomeScreenTests: XCTestCase {
             let ok = sb.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch; if ok.waitForExistence(timeout: 5) { ok.tap() }
             sleep(3)
             let done = sb.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() }
-            sleep(8); shot("sb_home_\(page)")
+            sleep(14); shot("sb_home_\(page)")
         }
         sleep(75); shot("sb_home_minute_later")
         // press the beads (small widget) three times
-        let w = sb.otherElements.matching(NSPredicate(format: "label CONTAINS 'المسبحة'")).firstMatch
+        let w = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'المسبحة'")).firstMatch
         print("HOME", sb.debugDescription.prefix(9000))
-        if w.exists && w.isHittable { for _ in 0..<3 { w.tap(); sleep(2) } }
+        print("BEADS", w.exists, w.frame)
+        if w.exists { for _ in 0..<3 { w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3) } }
         shot("sb_after_taps")
     }
 }
