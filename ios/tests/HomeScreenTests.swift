@@ -20,7 +20,7 @@ final class HomeScreenTests: XCTestCase {
         app.launch(); sleep(6)
         XCUIDevice.shared.press(.home); sleep(2)
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        sb.swipeLeft(); sleep(1)
+        shot("sb_start")
         for page in 0..<3 {
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2)
             if page == 0 { shot("sb_jiggle"); print(sb.debugDescription.prefix(6000)) }
@@ -28,7 +28,7 @@ final class HomeScreenTests: XCTestCase {
             let add = sb.buttons["Add Widget"]; if add.waitForExistence(timeout: 4) { add.tap() }
             sleep(2)
             let search = sb.searchFields.firstMatch; if search.waitForExistence(timeout: 6) { search.tap(); search.typeText("Zujaj") }
-            sleep(3); if page == 0 { shot("sb_gallery") }
+            sleep(3); if sb.buttons["Continue"].exists { sb.buttons["Continue"].tap(); sleep(1) }; if page == 0 { shot("sb_gallery"); print("GALLERY", sb.debugDescription.prefix(9000)) }
             let cell = sb.staticTexts["Zujaj"].firstMatch; if cell.waitForExistence(timeout: 5) { cell.tap() }
             sleep(6)
             for _ in 0..<page { sb.swipeLeft(); sleep(2) }
@@ -40,8 +40,9 @@ final class HomeScreenTests: XCTestCase {
         }
         sleep(75); shot("sb_home_minute_later")
         // press the beads (small widget) three times
-        let w = sb.icons.matching(NSPredicate(format: "label CONTAINS 'Zujaj'")).firstMatch
-        if w.exists { for _ in 0..<3 { w.tap(); sleep(2) } }
+        let w = sb.otherElements.matching(NSPredicate(format: "label CONTAINS 'المسبحة'")).firstMatch
+        print("HOME", sb.debugDescription.prefix(9000))
+        if w.exists && w.isHittable { for _ in 0..<3 { w.tap(); sleep(2) } }
         shot("sb_after_taps")
     }
 }

@@ -37,6 +37,7 @@ targets:
         CFBundleLocalizations: [en, ar, fr, tr, id, ur]
         CFBundleURLTypes: [ { CFBundleURLName: com.smrh.zujaj, CFBundleURLSchemes: [zujaj] } ]
         ALTAppGroups: [group.com.smrh.zujaj]
+        LSRequiresIPhoneOS: true
         ZujajTrial: "$(ZUJAJ_TRIAL)"
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: { UIColorName: LaunchBg }
