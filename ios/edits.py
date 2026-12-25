@@ -95,6 +95,7 @@ EDITS = {
         cut("                val exact = com.smrh.zujaj.widget.Scheduler.exactAllowed(ctx).also", "                val media = MediaRepo", ""), rep("val media = MediaRepo.hasAccess(ctx)", "val media = MediaRepo.hasAccess(ctx).also { touch(ver) }"),
         cut('                RowBase(tr("Keep widgets up to date"', '                RowBase(tr("Music access"', ""),
         rep('tr("Music access", "الوصول للميديا"), sub = if', 'tr("Apple Music", "أبل ميوزك"), sub = if'),
+        rep('                RowBase(tr("Refresh all widgets", "تحديث كل الويدجت")', '                GlassRow()\n                Divider()\n                RowBase(tr("Refresh all widgets", "تحديث كل الويدجت")'),
         rep('Uri.parse("https://play.google.com/store/account/subscriptions?package=${ctx.packageName}")', 'Uri.parse("https://apps.apple.com/account/subscriptions")'),
         rep('runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ctx.packageName}"))) }', "zcompat.Host.review()"),
         rep("in Google Play", "in the App Store"), rep("من جوجل بلاي", "من الآب ستور"), rep("Opening Google Play…", "Opening the App Store…"), rep("بنفتح جوجل بلاي…", "بنفتح الآب ستور…"),

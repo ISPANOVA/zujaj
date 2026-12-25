@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.DatePicker
@@ -36,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,6 +83,36 @@ fun PlaceSteps(shape: Shape?) {
                 Box(Modifier.size(24.dp).clip(CircleShape).background(LocalAccent.current.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Text("${i + 1}", color = LocalAccent.current, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 Spacer(Modifier.width(10.dp)); Text(s, fontSize = 14.sp, color = Z.text)
             }
+        }
+    }
+}
+
+/**
+ * See-through widgets: iOS paints every widget on a solid sheet, so a transparent design shows the user's own
+ * wallpaper from a screenshot of an empty Home Screen page, cut at the widget's place (Edit Widget → See-through at).
+ */
+@Composable
+fun GlassRow() {
+    var show by remember { mutableStateOf(false) }
+    var ver by remember { mutableIntStateOf(0) }
+    val f = java.io.File("/zujaj/files/ios_wall.jpg")
+    val has = remember(ver) { f.exists() }
+    RowBase(tr("See-through widgets", "ويدجت شفافة"), sub = if (has) tr("Ready ✓", "جاهزة ✓") else tr("Shows your wallpaper behind the design", "بتبيّن خلفيتك ورا التصميم"),
+        onClick = { show = true }, icon = Icons.Rounded.BlurOn, iconColor = Color(0xFF4DB5FF)) {}
+    if (!show) return
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { u ->
+        u?.path?.let { p -> runCatching { java.io.File(p).copyTo(f, overwrite = true) }; ver++; com.smrh.zujaj.widget.WidgetUpdater.updateAll(Host.context) }
+    }
+    ZDialog(Icons.Rounded.BlurOn, tr("See-through widgets", "ويدجت شفافة"),
+        tr("1. Hold the Home Screen, swipe to the last empty page and take a screenshot.\n2. Choose it here.\n3. Hold the widget → Edit Widget → “See-through at”, and pick its place.\nUse a design with no background or a glass one.",
+            "١. دوس مطوّل على الشاشة، روح لآخر صفحة فاضية وخد سكرين شوت.\n٢. اختارها من هنا.\n٣. دوس مطوّل على الويدجت ← تعديل الويدجت ← «شفافة في مكان»، واختار مكانها.\nاستخدم تصميم من غير خلفية أو زجاجي."), onDismiss = { show = false }) {
+        PrimaryButton(if (has) tr("Choose another screenshot", "اختار سكرين شوت تانية") else tr("Choose the screenshot", "اختار السكرين شوت"), Modifier.fillMaxWidth()) { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        if (has) {
+            for ((k, l) in listOf("ios_dx" to tr("Move sideways", "حرّكها يمين وشمال"), "ios_dy" to tr("Move up or down", "حرّكها فوق وتحت"))) {
+                var v by remember { mutableIntStateOf(Prefs.getString(k).toIntOrNull() ?: 0) }
+                StepperRow(l, v, -40..40, 1) { v = it; Prefs.setString(k, it.toString()); com.smrh.zujaj.widget.WidgetUpdater.updateAll(Host.context) }
+            }
+            TextButton(onClick = { f.delete(); ver++; com.smrh.zujaj.widget.WidgetUpdater.updateAll(Host.context) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Turn off", "إيقاف"), color = Z.sub) }
         }
     }
 }

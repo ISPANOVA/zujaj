@@ -76,7 +76,7 @@ object ZujajMain {
         Host.model = phoneModel(); Host.osVersion = d.systemVersion
         Host.is24h = NSDateFormatter.dateFormatFromTemplate("j", 0u, NSLocale.currentLocale)?.contains("a") != true
     }
-    private fun screen() {
+    fun screen() {
         val s = UIScreen.mainScreen; Host.density = s.scale.toFloat()
         s.nativeBounds.useContents { Host.widthPx = size.width.toInt(); Host.heightPx = size.height.toInt() }
         Host.dark = UITraitCollection.currentTraitCollection.userInterfaceStyle != UIUserInterfaceStyle.UIUserInterfaceStyleLight

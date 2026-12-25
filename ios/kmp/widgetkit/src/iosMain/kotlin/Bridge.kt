@@ -33,14 +33,14 @@ class DesignInfo(val id: Int, val name: String, val size: String)
 /** A button on the picture, in points. [url] opens something; otherwise [cmd] runs inside the widget. */
 class HitInfo(val x: Double, val y: Double, val w: Double, val h: Double, val url: String?, val cmd: String, val arg: String)
 class ShotInfo(val at: Double, val file: String)
-class PlanInfo(val shots: List<ShotInfo>, val hits: List<HitInfo>, val tapUrl: String, val reloadAt: Double, val name: String)
+class PlanInfo(val shots: List<ShotInfo>, val hits: List<HitInfo>, val tapUrl: String, val reloadAt: Double, val name: String, val back: String?)
 
 object ZujajDrawing {
     private var up = false
     private val ctx get() = Host.context
     private fun start(scale: Double) {
         Host.density = scale.toFloat(); if (up) return; up = true
-        ZujajMain.basics(); Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached()
+        ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached()
     }
     /** family: 0 small, 1 medium, 2 large, 3 the wide lock-screen one, 4 the round lock-screen one */
     private fun fits(s: Shape, family: Int) = when (family) { 0, 4 -> s == Shape.SMALL; 1, 3 -> s == Shape.WIDE || s == Shape.BANNER; else -> s == Shape.LARGE || s == Shape.XL || s == Shape.TALL }
@@ -75,7 +75,7 @@ object ZujajDrawing {
     fun arabic(): Boolean { start(3.0); return Prefs.isArabicUi }
 
     /** Draws the coming hour (one picture a minute for clocks, one for the rest) into files the widget shows. */
-    fun plan(id: Int, family: Int, w: Double, h: Double, scale: Double, slot: String, only: Boolean): PlanInfo? {
+    fun plan(id: Int, family: Int, w: Double, h: Double, scale: Double, slot: String, only: Boolean, spot: Int): PlanInfo? {
         start(scale)
         val (wid, own) = pick(id, family) ?: return null
         val st = Catalog.byId(own.styleId)!!; val ar = Prefs.isArabicUi
@@ -111,8 +111,24 @@ object ZujajDrawing {
         val hot = live && runCatching { com.smrh.zujaj.data.LiveScores.nextCheck(ctx) }.getOrNull()?.let { it - stamp < 60_000 } == true
         val every = when { hot -> 5; live -> 30; com.smrh.zujaj.catalog.Upd.SYSTEM in st.upd -> 20; com.smrh.zujaj.catalog.Upd.WEATHER in st.upd -> 40; else -> 120 } * 60_000L
         val re = if (moves) minOf(stamp + (n - 2).coerceAtLeast(1) * 60_000L, stamp + maxOf(every, 30 * 60_000L)) else minOf(stamp + every, next, midnight)
-        return PlanInfo(shots, hits, if (locked) "zujaj://open/paywall" else tap(cfg, st, wid), re / 1000.0, st.name(ar))
+        return PlanInfo(shots, hits, if (locked) "zujaj://open/paywall" else tap(cfg, st, wid), re / 1000.0, st.name(ar), if (spot > 0 && family < 3) behind(spot, family, w, h, dir, stamp) else null)
     }
+
+    /** Where a widget sits on this iPhone's Home Screen: the first row's top and the step between rows, in points, by screen height in pixels. */
+    private val rows = mapOf(2556 to (90.0 to 196.0), 2532 to (77.0 to 196.0), 2796 to (84.0 to 212.0), 2778 to (82.0 to 212.0), 2688 to (76.0 to 210.0), 1792 to (79.5 to 210.0), 2436 to (71.0 to 190.0))
+    /** The piece of the user's screenshot behind the widget. spot: 1…6 = the six small places, row by row. */
+    private fun behind(spot: Int, family: Int, w: Double, h: Double, dir: File, stamp: Long): String? = runCatching {
+        val b = Bitmap.fromEncoded(File("/zujaj/files/ios_wall.jpg").takeIf { it.exists() }?.readBytes() ?: return null) ?: return null
+        val k = b.width / (Host.widthPx / Host.density).toDouble().let { if (it > 200) it else 393.0 }
+        val wide = b.width / k; val row = (spot - 1) / 2; val right = spot % 2 == 0
+        val small = if (family == 0) w else (w - 22) / 2; val left = (wide - (small * 2 + 22)) / 2
+        val (top, step) = rows[Host.heightPx] ?: (b.height / k * 0.105 to small + 40)
+        val x = (if (family == 0 && right) wide - left - w else left) + (Prefs.getString("ios_dx").toIntOrNull() ?: 0)
+        val y = top + step * (if (family == 2) minOf(row, 1) else row) + (Prefs.getString("ios_dy").toIntOrNull() ?: 0)
+        val out = Bitmap.createBitmap((w * 3).toInt(), (h * 3).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(b, android.graphics.Rect((x * k).toInt(), (y * k).toInt(), ((x + w) * k).toInt(), ((y + h) * k).toInt()), RectF(0f, 0f, out.width.toFloat(), out.height.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+        b.recycle(); val f = File(dir, "${stamp}_back.jpg"); f.writeBytes(out.encode(Bitmap.CompressFormat.JPEG, 90)!!); out.recycle(); f.real
+    }.getOrNull()
     private fun go(u: String) = "zujaj://go?u=" + java.net.URLEncoder.encode(u, "UTF-8")
     private fun tap(cfg: WidgetConfig, st: com.smrh.zujaj.catalog.WidgetStyle, id: Int): String = when (cfg.tap) {
         Tap.OPEN_APP -> cfg.tapApp?.let { go(it.pkg) } ?: "zujaj://edit/$id"

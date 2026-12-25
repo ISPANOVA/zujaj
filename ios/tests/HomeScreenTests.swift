@@ -6,7 +6,7 @@ final class HomeScreenTests: XCTestCase {
 
     func testScreens() {
         let app = XCUIApplication()
-        for (n, open) in [("home", ""), ("cat", "cat:prayer"), ("editor", "style:prayer_hub"), ("sets", "sets"), ("walls", "wallpapers"), ("settings", "settings"), ("tutorial", "tutorial")] {
+        for (n, open) in [("home", ""), ("cat", "cat:PRAYER"), ("editor", "style:prayer_hub"), ("sets", "sets"), ("walls", "wallpapers"), ("settings", "settings"), ("tutorial", "tutorial")] {
             app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_OPEN": open]
             app.launch(); sleep(n == "home" ? 9 : 7); shot("app_" + n)
         }

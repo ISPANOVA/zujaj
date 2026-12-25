@@ -12,8 +12,8 @@ settings:
     STRIP_SWIFT_SYMBOLS: YES
     DEAD_CODE_STRIPPING: YES
     ARCHS: arm64
-    KOTLIN_TARGET[sdk=iphoneos*]: iosArm64
-    KOTLIN_TARGET[sdk=iphonesimulator*]: iosSimulatorArm64
+    KOTLIN_TARGET[sdk=iphoneos*]: iosArm64/releaseFramework
+    KOTLIN_TARGET[sdk=iphonesimulator*]: iosSimulatorArm64/debugFramework
 targets:
   Zujaj:
     type: application
@@ -23,7 +23,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smrh.zujaj
-        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/appkit/build/bin/$(KOTLIN_TARGET)/releaseFramework"
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/appkit/build/bin/$(KOTLIN_TARGET)"
         OTHER_LDFLAGS: "$(inherited) -framework ZujajCore -lc++"
         CODE_SIGN_ENTITLEMENTS: app/Zujaj.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -57,7 +57,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.smrh.zujaj.widgets
-        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/widgetkit/build/bin/$(KOTLIN_TARGET)/releaseFramework"
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/widgetkit/build/bin/$(KOTLIN_TARGET)"
         OTHER_LDFLAGS: "$(inherited) -framework ZujajDraw -lc++"
         CODE_SIGN_ENTITLEMENTS: widgets/Widgets.entitlements
         SKIP_INSTALL: YES

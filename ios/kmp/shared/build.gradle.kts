@@ -45,6 +45,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().con
 tasks.register<JavaExec>("draw") {
     val c = kotlin.jvm("desktop").compilations.getByName("main")
     dependsOn(c.compileTaskProvider)
+    maxHeapSize = "1400m"
     classpath = files(c.output.allOutputs, c.runtimeDependencyFiles); mainClass.set((findProperty("main") ?: "check.CheckKt").toString())
     args = (findProperty("a") ?: "/tmp/sheets").toString().split(" ")
 }

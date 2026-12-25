@@ -24,10 +24,16 @@ struct Designs: EntityQuery {
     func entities(for ids: [Int]) async throws -> [Design] { await all().filter { ids.contains($0.id) } }
     func suggestedEntities() async throws -> [Design] { await all() }
 }
+enum Spot: Int, AppEnum {
+    case off = 0, topLeft, topRight, middleLeft, middleRight, bottomLeft, bottomRight
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Place"
+    static var caseDisplayRepresentations: [Spot: DisplayRepresentation] = [.off: "Off", .topLeft: "Top left", .topRight: "Top right", .middleLeft: "Middle left", .middleRight: "Middle right", .bottomLeft: "Bottom left", .bottomRight: "Bottom right"]
+}
 struct ChooseDesign: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Choose a design"
     static var description = IntentDescription("Shows one of the designs you saved in Zujaj.")
     @Parameter(title: "Design") var design: Design?
+    @Parameter(title: "See-through at", default: .off) var spot: Spot
 }
 
 /// A button on the picture: tasbih, habits, prayers, counters, music…
@@ -48,7 +54,7 @@ struct Press: AppIntent {
 // MARK: - The timeline
 
 struct Hit: Hashable { let r: CGRect; let url: URL?; let cmd: String; let arg: String }
-struct Shot: TimelineEntry { let date: Date; let file: String?; let hits: [Hit]; let tap: URL?; var arabic = false; var name = "Zujaj" }
+struct Shot: TimelineEntry { let date: Date; let file: String?; let hits: [Hit]; let tap: URL?; var arabic = false; var name = "Zujaj"; var back: String? = nil }
 
 struct Provider: AppIntentTimelineProvider {
     private func index(_ f: WidgetFamily) -> Int32 {
@@ -60,12 +66,13 @@ struct Provider: AppIntentTimelineProvider {
     private func plan(_ c: ChooseDesign, _ x: Context, only: Bool) async -> (shots: [Shot], next: Date)? {
         let id = Int32(c.design?.id ?? 0), fam = index(x.family), w = Double(x.displaySize.width), h = Double(x.displaySize.height)
         let scale = Double(x.environmentVariants.displayScale?.max() ?? 3)
+        let spot = Int32(c.spot.rawValue)
         let slot = "\(id)_\(fam)_\(Int(w))"
         return await drawing {
-            guard let p = ZujajDrawing.shared.plan(id: id, family: fam, w: w, h: h, scale: scale, slot: slot, only: only) else { return nil }
+            guard let p = ZujajDrawing.shared.plan(id: id, family: fam, w: w, h: h, scale: scale, slot: slot, only: only, spot: spot) else { return nil }
             let hits = p.hits.map { Hit(r: CGRect(x: $0.x, y: $0.y, width: $0.w, height: $0.h), url: $0.url.flatMap { URL(string: $0) }, cmd: $0.cmd, arg: $0.arg) }
             let tap = URL(string: p.tapUrl)
-            return (p.shots.map { Shot(date: Date(timeIntervalSince1970: $0.at), file: $0.file, hits: hits, tap: tap, name: p.name) }, Date(timeIntervalSince1970: p.reloadAt))
+            return (p.shots.map { Shot(date: Date(timeIntervalSince1970: $0.at), file: $0.file, hits: hits, tap: tap, name: p.name, back: p.back) }, Date(timeIntervalSince1970: p.reloadAt))
         }
     }
     func snapshot(for c: ChooseDesign, in x: Context) async -> Shot {
@@ -88,6 +95,7 @@ struct ShotView: View {
         if let f = e.file, let img = UIImage(contentsOfFile: f) {
             GeometryReader { g in
                 ZStack(alignment: .topLeading) {
+                    if let b = e.back, let w = UIImage(contentsOfFile: b) { picture(w).frame(width: g.size.width, height: g.size.height) }
                     picture(img).frame(width: g.size.width, height: g.size.height)
                     if family != .accessoryCircular && family != .accessoryRectangular {
                         ForEach(e.hits, id: \.self) { h in
