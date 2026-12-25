@@ -29,7 +29,7 @@ final class HomeScreenTests: XCTestCase {
             sleep(2)
             let search = sb.searchFields.firstMatch; if search.waitForExistence(timeout: 6) { search.tap(); search.typeText("Zujaj") }
             sleep(3); if sb.buttons["Continue"].exists { sb.buttons["Continue"].tap(); sleep(1) }; if page == 0 { shot("sb_gallery"); print("GALLERY", sb.debugDescription.prefix(9000)) }
-            let cell = sb.staticTexts["Zujaj"].firstMatch; if cell.waitForExistence(timeout: 5) { cell.tap() }
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.291)).tap()
             sleep(6)
             for _ in 0..<page { sb.swipeLeft(); sleep(2) }
             shot("sb_pick_\(page)")
