@@ -53,7 +53,7 @@ jobs:
           cd ios
           DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "device $DEV"
           xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
-          xcodebuild -project Zujaj.xcodeproj -scheme Zujaj -configuration Release -destination "id=$DEV" -derivedDataPath build/sim ZUJAJ_TRIAL=YES -resultBundlePath build/r.xcresult ${{ inputs.only == 'sim' && '-only-testing:ZujajUITests/HomeScreenTests/testWidgets -only-testing:ZujajUITests/HomeScreenTests/testGallery -only-testing:ZujajUITests/HomeScreenTests/testLock' || '' }} test > test.log 2>&1; R=$?
+          xcodebuild -project Zujaj.xcodeproj -scheme Zujaj -configuration Release -destination "id=$DEV" -derivedDataPath build/sim ZUJAJ_TRIAL=YES -resultBundlePath build/r.xcresult ${{ inputs.only == 'sim' && '-only-testing:ZujajUITests/HomeScreenTests/testWidgets -only-testing:ZujajUITests/HomeScreenTests/testLock' || '' }} test > test.log 2>&1; R=$?
           grep -E "error:|Undefined|passed|failed|Test Case" test.log | head -60
           mkdir -p shots && xcrun xcresulttool export attachments --path build/r.xcresult --output-path shots || true
           xcrun simctl spawn "$DEV" log show --last 25m --style compact --predicate 'process == "ZujajWidgets" OR process == "Zujaj" OR (process == "chronod" AND eventMessage CONTAINS[c] "zujaj")' > shots/log.txt 2>&1 || true
