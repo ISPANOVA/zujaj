@@ -13,3 +13,4 @@ object Place { fun allowed() = false; fun now(): Pair<Double, Double>? = null; f
 object Notes { fun plan(group: String, list: List<Triple<Long, String, String>>) {}; fun now(id: Int, title: String, body: String, open: String) {} }
 object Music { class Song(val title: String, val artist: String, val length: Long, val at: Long, val playing: Boolean, val key: String); fun allowed() = false; fun now(): Song? = null; fun art(): ByteArray? = null; fun command(c: String) {}; fun ask(done: (Boolean) -> Unit) = done(false) }
 fun assetPath(name: String): String? = java.io.File(assetRoot, name).takeIf { it.exists() }?.path
+object Secret { private val m = HashMap<String, String>(); fun set(k: String, v: String?) { if (v == null) m.remove(k) else m[k] = v }; fun get(k: String): String? = m[k] }

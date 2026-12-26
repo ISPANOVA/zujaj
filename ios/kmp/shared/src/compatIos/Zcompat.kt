@@ -2,6 +2,9 @@
 package zcompat
 
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
 import platform.Foundation.*
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
@@ -109,3 +112,19 @@ class Device(val battery: Int, val charging: Boolean, val total: Long, val free:
 
 fun <T : Comparable<T>> Iterable<T>.toSortedSet(): List<T> = distinct().sorted()
 object Charsets { class C { fun name() = "UTF-8" }; val UTF_8 = C() }
+
+/** Small secrets in the iPhone's keychain: this device only, never in a backup. */
+object Secret {
+    private fun q(k: String) = mutableMapOf<Any?, Any?>(bridge(platform.Security.kSecClass) to bridge(platform.Security.kSecClassGenericPassword), bridge(platform.Security.kSecAttrService) to "zujaj", bridge(platform.Security.kSecAttrAccount) to k)
+    private fun bridge(s: platform.CoreFoundation.CFStringRef?): Any? = CFBridgingRelease(platform.CoreFoundation.CFRetain(s))
+    private fun <T> cf(m: Map<Any?, Any?>, b: (platform.CoreFoundation.CFDictionaryRef?) -> T): T { val r = CFBridgingRetain(m); try { @Suppress("UNCHECKED_CAST") return b(r as platform.CoreFoundation.CFDictionaryRef?) } finally { platform.CoreFoundation.CFRelease(r) } }
+    fun set(k: String, v: String?) {
+        cf(q(k)) { platform.Security.SecItemDelete(it) }
+        if (v != null) cf(q(k).also { it[bridge(platform.Security.kSecValueData)] = NSString.create(string = v).dataUsingEncoding(NSUTF8StringEncoding); it[bridge(platform.Security.kSecAttrAccessible)] = bridge(platform.Security.kSecAttrAccessibleWhenUnlockedThisDeviceOnly) }) { platform.Security.SecItemAdd(it, null) }
+    }
+    fun get(k: String): String? = kotlinx.cinterop.memScoped {
+        val out = alloc<platform.CoreFoundation.CFTypeRefVar>()
+        val r = cf(q(k).also { it[bridge(platform.Security.kSecReturnData)] = true }) { platform.Security.SecItemCopyMatching(it, out.ptr) }
+        if (r != 0) null else (CFBridgingRelease(out.value) as? NSData)?.let { NSString.create(it, NSUTF8StringEncoding)?.toString() }
+    }
+}

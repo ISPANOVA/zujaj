@@ -21,7 +21,7 @@ import java.net.URL
 
 private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 class Task<T> internal constructor(internal val d: Deferred<T>)
-private fun <T> task(b: suspend () -> T) = Task(scope.async { b() })
+internal fun <T> task(b: suspend () -> T) = Task(scope.async { b() })
 
 class FirebaseFirestoreException(m: String, val code: Int) : Exception(m)
 class FieldValue private constructor(internal val kind: String, internal val v: Any) {
@@ -41,6 +41,7 @@ internal object Net {
     fun call(path: String, body: JSONObject? = null): Any? {
         val c = URL(base + path + (if ('?' in path) "&" else "?") + "key=" + FirebaseApp.key).openConnection() as HttpURLConnection
         c.connectTimeout = 12000; c.readTimeout = 20000
+        com.google.firebase.auth.FirebaseAuth.token()?.let { c.setRequestProperty("Authorization", "Bearer $it") }
         if (body != null) { c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.write(body.toString().encodeToByteArray()) }
         val code = c.responseCode
         if (code == 404 && body == null) return null

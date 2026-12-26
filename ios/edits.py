@@ -49,9 +49,8 @@ EDITS = {
         sub(r"import android\.app\.[^\n]+\n", ""), sub(r"import androidx\.core\.app[^\n]+\n", ""), rep("import android.os.Build\n", ""),
     ],
     P + "remote/Flags.kt": [
-        rep("import com.google.firebase.auth.FirebaseAuth\n", ""), cut("            // App Check: once enforced", "            enabled = true"),
+        cut("            // App Check: once enforced", "            enabled = true"),
         rep("    fun init(ctx: Context) {\n", "    /** the last known list, for the widgets */\n    fun cached() { _flags.value = runCatching { json.decodeFromString<CatalogFlags>(Prefs.remoteFlags) }.getOrDefault(CatalogFlags()) }\n    fun init(ctx: Context) {\n"),
-        rep("fun auth(): FirebaseAuth? = if (enabled) FirebaseAuth.getInstance() else null", "fun auth(): Any? = null"),
     ],
     # a widget has very little memory: Bridge.kt lets go of what was kept for the next picture
     P + "render/Fonts.kt": [rep("    private val cache = HashMap<F, Typeface>()", "    private val cache = HashMap<F, Typeface>()\n    fun drop() = cache.clear()")],
@@ -85,8 +84,12 @@ EDITS = {
         rep('        PrimaryButton(tr("Add another widget"', "        PlaceSteps(st?.shape)\n        PrimaryButton(tr(\"Add another widget\""),
     ],
     P + "ui/OtherScreens.kt": [
-        cut("/** Holds the admin credentials for this app session", "// =============================================================================== REDEEM" , ""),
-        rep("    if (showGate) AdminGateDialog({ showGate = false }) { showGate = false; nav.go(Screen.Admin) }\n", ""), rep("if (taps >= 7) { taps = 0; showGate = true }", ""),
+# the control panel: only in copies installed from a computer (Apple refuses hidden screens); a remembered phone is kept in the keychain
+        cut("    private const val KS_ALIAS", "    /** Stores the unlocked session", ""),
+        cut("        val c = javax.crypto.Cipher.getInstance", "    }\n\n    private fun trusted()", "        zcompat.Secret.set(\"adm_trust\", plain)\n"),
+        cut("        val raw = Prefs.getString(\"adm_trust\")", "        org.json.JSONObject(String(", "        val raw = zcompat.Secret.get(\"adm_trust\") ?: return null\n"), rep("org.json.JSONObject(String(c.doFinal(b, 12, b.size - 12)))", "org.json.JSONObject(raw)"),
+        rep('Prefs.setString("adm_trust", "")', 'zcompat.Secret.set("adm_trust", null)'),
+        rep("if (taps >= 7) { taps = 0; showGate = true }", "if (taps >= 7) { taps = 0; showGate = com.smrh.zujaj.billing.StoreLink.trialBuild }"),
         rep("import androidx.compose.material.icons.rounded.Check\n", "import androidx.compose.material.icons.rounded.Check\nimport androidx.compose.material.icons.rounded.DeleteOutline\n"), rep("import android.location.Geocoder\n", ""), rep("import android.location.LocationManager\n", ""),
         # "my widgets": there is no list of placed widgets on iOS, so saved designs are listed and can be deleted
         rep('tr("${ids.size} on your home screen", "${ids.size} على شاشتك")', 'tr("${ids.size} ready to place", "${ids.size} جاهزة تتحط على الشاشة")'),
