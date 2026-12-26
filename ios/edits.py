@@ -53,7 +53,9 @@ EDITS = {
         rep("    fun init(ctx: Context) {\n", "    /** the last known list, for the widgets */\n    fun cached() { _flags.value = runCatching { json.decodeFromString<CatalogFlags>(Prefs.remoteFlags) }.getOrDefault(CatalogFlags()) }\n    fun init(ctx: Context) {\n"),
         rep("fun auth(): FirebaseAuth? = if (enabled) FirebaseAuth.getInstance() else null", "fun auth(): Any? = null"),
     ],
-    P + "data/MatchRepo.kt": [rep("android.util.LruCache<String, Bitmap>(12 * 1024 * 1024)", "android.util.LruCache<String, Bitmap>(zcompat.Host.pictureCache)")],
+    # a widget has very little memory: Bridge.kt lets go of what was kept for the next picture
+    P + "render/Fonts.kt": [rep("    private val cache = HashMap<F, Typeface>()", "    private val cache = HashMap<F, Typeface>()\n    fun drop() = cache.clear()")],
+    P + "data/MatchRepo.kt": [rep("    fun warmUp(ctx: Context) {", "    fun drop() = mem.evictAll()\n    fun warmUp(ctx: Context) {"), rep("android.util.LruCache<String, Bitmap>(12 * 1024 * 1024)", "android.util.LruCache<String, Bitmap>(zcompat.Host.pictureCache)")],
     P + "render/DateR.kt": [rep("import android.provider.CalendarContract\n", ""), rep("Intent(Intent.ACTION_VIEW).setData(CalendarContract.CONTENT_URI.buildUpon().appendPath(\"time\").build())", "Intent(\"calendar\")")],
     P + "render/LiveR.kt": [cut("        val d = r.context.getDrawable(id)", "\n    }\n    fun spinRes", "        zcompat.drawVector(r.canvas, id, rect, color)")],
     P + "render/MediaR.kt": [cut("runCatching {\n        val pm = r.context.packageManager", "\n\n", "\"\"")],

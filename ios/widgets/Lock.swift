@@ -8,7 +8,7 @@ import ZujajDraw
 struct LockShot: TimelineEntry { let date: Date; let i: LockInfo }
 
 private func info(_ kind: Int32, _ opt: Int32, _ at: Date) async -> LockInfo {
-    await withCheckedContinuation { c in lockLine.async { c.resume(returning: ZujajDrawing.shared.lock(kind: kind, opt: opt, at: at.timeIntervalSince1970)) } }
+    await withCheckedContinuation { c in lockLine.async { c.resume(returning: autoreleasepool { ZujajDrawing.shared.lock(kind: kind, opt: opt, at: at.timeIntervalSince1970) }); malloc_zone_pressure_relief(nil, 0) } }
 }
 /// Several moments ahead for what changes by the clock (each prayer), one for the rest.
 private func moments(_ kind: Int32, _ opt: Int32) async -> Timeline<LockShot> {

@@ -50,7 +50,10 @@ final class HomeScreenTests: XCTestCase {
         let ed = sb.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Edit Widget'")).firstMatch
         if ed.waitForExistence(timeout: 4) {
             ed.tap(); sleep(4); shot("sb_edit"); print("EDIT", sb.debugDescription.prefix(9000))
-            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).tap(); sleep(8); shot("sb_designs"); print("DESIGNS", sb.debugDescription.prefix(9000))
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.478)).tap(); sleep(10); shot("sb_designs"); print("DESIGNS", sb.debugDescription.prefix(12000))
+            sb.swipeUp(); sleep(3); shot("sb_designs_more")
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap(); sleep(3); shot("sb_chosen")
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.538)).tap(); sleep(3); shot("sb_backs")
         }
         XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(3)
         shot("sb_after_edit")
@@ -60,7 +63,8 @@ final class HomeScreenTests: XCTestCase {
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let app = XCUIApplication()
         app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_PRO": "1"]
-        app.launch(); sleep(5); shot("app_mine")
+        app.launch(); sleep(5); app.coordinate(withNormalizedOffset: CGVector(dx: 0.345, dy: 0.935)).tap(); sleep(3); shot("app_mine")
+        app.launchEnvironment["ZUJAJ_SEED"] = "clock_classic,digital_neon,prayer_hub"; app.launch(); sleep(5); app.coordinate(withNormalizedOffset: CGVector(dx: 0.345, dy: 0.935)).tap(); sleep(3); shot("app_mine_seeded")
         XCUIDevice.shared.press(.home); sleep(2)
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2)
         let edit = sb.buttons["Edit"]; if edit.waitForExistence(timeout: 4) { edit.tap(); sleep(1) }
@@ -79,6 +83,19 @@ final class HomeScreenTests: XCTestCase {
         app.launch(); sleep(5)
         let lock = NSSelectorFromString("pressLockButton")
         XCUIDevice.shared.perform(lock); sleep(2); XCUIDevice.shared.perform(lock); sleep(2); shot("lk_start")
-        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2.2); sleep(4); shot("lk_hold"); print("LOCK", sb.debugDescription.prefix(9000))
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2.2); sleep(4); shot("lk_hold")
+        let poster = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.49, dy: 0.93)).tap(); sleep(5); shot("lk_custom")
+        print("POSTER", poster.debugDescription.prefix(9000)); print("LOCK", sb.debugDescription.prefix(9000))
+        func find(_ t: String) -> XCUIElement? {
+            for a in [poster, sb] { let q = a.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", t)).firstMatch; if q.exists { return q } }
+            return nil
+        }
+        if let w = find("Add Widgets") ?? find("widgets") { w.tap() } else { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36)).tap() }
+        sleep(4); shot("lk_widgets"); print("SHEET", poster.debugDescription.prefix(12000))
+        sb.swipeUp(); sleep(2); shot("lk_widgets_up")
+        if let z = find("Zujaj") { z.tap(); sleep(6); shot("lk_zujaj"); print("ZUJAJ", poster.debugDescription.prefix(9000))
+            for n in ["Next prayer", "Date", "Tasbih"] { if let b = find(n) { b.tap(); sleep(2) } }
+            shot("lk_added"); sb.swipeLeft(); sleep(3); shot("lk_zujaj2"); sb.swipeUp(); sleep(3); shot("lk_zujaj3") }
     }
 }

@@ -46,7 +46,7 @@ object ZujajDrawing {
     private var up = false
     private val ctx get() = Host.context
     private fun start(scale: Double) {
-        Host.density = scale.toFloat(); if (up) return; up = true
+        Host.density = scale.toFloat(); if (up) return; up = true; GC.autotune = false; GC.targetHeapBytes = 6L * 1024 * 1024
         val base = used()
         ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Host.pictureCache = 2 * 1024 * 1024; Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached(); Host.testing = Prefs.getString("ios_test") == "1"; note("start, $base before")
     }
@@ -70,8 +70,10 @@ object ZujajDrawing {
         val g = groups[group]
         WidgetUpdater.shown(family, g)?.let { i -> return i to Prefs.widgetConfig(i)!! }
         val fit = Flags.visible().filter { (g == null || it.cat in g) && WidgetUpdater.familyOf(it.shape) == family }.ifEmpty { Catalog.all.filter { g == null || it.cat in g } }
-        return ready((fit.filter { !Flags.locked(it) }.ifEmpty { fit }).let { l -> l.firstOrNull { it.popular } ?: l.first() }.id)
+        return ready((fit.filter { !Flags.locked(it) }.ifEmpty { fit }).let { l -> first.firstNotNullOfOrNull { f -> l.firstOrNull { it.id == f } } ?: l.firstOrNull { it.popular } ?: l.first() }.id)
     }
+    /** what a new widget shows before anything is chosen */
+    private val first = listOf("clock_classic", "digital_clock", "prayer_hub", "bubble_clock", "date_calendar", "days_elegant", "date_calendar_wide", "rose_next", "prayer_pair", "weather_small", "weather_big", "sticky_note", "quotes_custom", "battery_ring")
     private val backs = intArrayOf(0, 0, 0xFF0B0B0F.toInt(), 0xFFF6F6F8.toInt(), 0xFF2A2A33.toInt(), 0xFF12244A.toInt(), 0xFF3B1F6B.toInt(), 0xFF0F3D2E.toInt(), 0xFF4A1020.toInt(), 0xFFE7B75F.toInt(), 0)
     private val inks = intArrayOf(0, 0xFFFFFFFF.toInt(), 0xFF111116.toInt(), 0xFFE7B75F.toInt(), 0xFFFF5A5F.toInt(), 0xFF4DB5FF.toInt(), 0xFF4CD98A.toInt(), 0xFFA78BFF.toInt(), 0xFFFF7AB6.toInt(), 0xFFFF9F43.toInt())
     /** The background and colours chosen in "Edit Widget". 0 = as the design has them. */
@@ -105,6 +107,11 @@ object ZujajDrawing {
     private fun <T> memory(b: (task_vm_info_data_t) -> T): T = memScoped { val i = alloc<task_vm_info_data_t>(); val c = alloc<UIntVar>(); c.value = (sizeOf<task_vm_info_data_t>() / 4).toUInt(); task_info(mach_task_self_, TASK_VM_INFO.toUInt(), i.ptr.reinterpret(), c.ptr); b(i) }
     private fun used(): Long = memory { it.phys_footprint.toLong() shr 20 }
     private fun free(): Long = memory { it.limit_bytes_remaining.toLong() shr 20 }.let { if (it <= 0L) 999 else it }
+    /** Lets go of everything kept for a next picture, and gives the freed pages back to iOS. */
+    private fun tidy() {
+        android.graphics.forgetText(); com.smrh.zujaj.render.Fonts.drop(); com.smrh.zujaj.data.MatchRepo.drop(); GC.collect(); GC.collect()
+        org.jetbrains.skia.Graphics.purgeAllCaches()
+    }
     private fun note(what: String) { if (Host.testing) platform.Foundation.NSLog("ZUJAJ $what: ${used()} MB used, ${free()} free") }
 
     private fun moving(st: com.smrh.zujaj.catalog.WidgetStyle, cfg: WidgetConfig): Boolean {
@@ -160,7 +167,7 @@ object ZujajDrawing {
             if (i % 4 == 0) GC.collect(); if (i % 20 == 0) note("shot $i of $n ${cfg.styleId}")
         }
         busy.delete(); GC.collect(); if (shots.size > 9 && level > 0) { val ok = File(dir, "ok"); val c = (runCatching { ok.readText().trim().toInt() }.getOrDefault(0) + 1) % 20; ok.writeText("$c"); if (c == 0) lv.writeText("${level - 1}") }
-        note("${shots.size} shots in ${(monotonic() - begun) / 1_000_000} ms"); note("done")
+        note("${shots.size} shots in ${(monotonic() - begun) / 1_000_000} ms"); tidy(); note("done")
         // redraw: at the end of the drawn minutes; for the rest when their data gets old or a prayer begins
         val next = runCatching { com.smrh.zujaj.data.PrayerRepo.today().next.time + 1000 }.getOrDefault(Long.MAX_VALUE)
         val midnight = java.time.LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000
@@ -264,7 +271,7 @@ object ZujajDrawing {
                 else -> { val b = zcompat.device()
                     LockInfo(t("Battery", "البطارية"), if (b.battery in 0..100) "${b.battery}%" else "–", if (b.charging) t("Charging", "بيشحن") else "", "", (b.battery / 100.0).coerceIn(0.0, 1.0), 0.0, 0.0, if (b.charging) "battery.100.bolt" else if (b.battery > 60) "battery.75" else if (b.battery > 30) "battery.50" else "battery.25", emptyList(), null, null, now / 1000.0 + 900, "zujaj://open/cat:SYSTEM", ar) }
             }
-        } finally { Clock.ahead = 0; note("lock $kind") }
+        } finally { Clock.ahead = 0; tidy(); note("lock $kind") }
     }
 }
 

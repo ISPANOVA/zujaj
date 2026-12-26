@@ -455,6 +455,7 @@ internal object Text {
 
     private data class Key(val t: Typeface, val size: Float, val bold: Boolean, val skew: Float, val sx: Float, val gap: Float, val s: String, val rtl: Boolean)
     private val cache = object : android.util.LruCache<Key, Shaped>(600) {}
+    fun forget() = cache.evictAll()
     /** the same words are measured several times while a design is fitted, so shaped lines are kept */
     fun shape(p: Paint, s: String, rtl: Boolean = isRtl(s)): Shaped {
         val k = Key(p.typeface ?: Typeface.DEFAULT, p.textSize, p.isFakeBoldText, p.textSkewX, p.textScaleX, p.letterSpacing, s, rtl)
@@ -691,3 +692,6 @@ class Canvas internal constructor(internal val sk: SkCanvas, private val target:
     fun drawBitmap(b: Bitmap, src: Rect?, dst: Rect, p: Paint?) = drawBitmap(b, src, RectF(dst), p)
     fun drawBitmap(b: Bitmap, m: Matrix, p: Paint?) { sk.save(); sk.concat(m.sk); sk.drawImageRect(b.image(), SkRect.makeWH(b.width.toFloat(), b.height.toFloat()), SkRect.makeWH(b.width.toFloat(), b.height.toFloat()), if (p?.isFilterBitmap == true) (if (abs(m.m[0]) < 0.6f && m.m[1] == 0f) SHRINK else SMOOTH) else SMOOTH, picture(b, p), true); sk.restore(); target?.notifyPixelsChanged() }
 }
+
+/** empties the store of shaped lines */
+fun forgetText() = Text.forget()

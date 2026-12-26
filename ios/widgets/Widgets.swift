@@ -7,7 +7,7 @@ import ZujajDraw
 private let line = DispatchQueue(label: "zujaj.draw")
 var lockLine: DispatchQueue { line }
 private func drawing<T>(_ work: @escaping () -> T) async -> T {
-    await withCheckedContinuation { c in line.async { c.resume(returning: autoreleasepool { work() }) } }
+    await withCheckedContinuation { c in line.async { c.resume(returning: autoreleasepool { work() }); malloc_zone_pressure_relief(nil, 0) } }
 }
 
 // MARK: - Which design
