@@ -26,11 +26,11 @@ struct Design: AppEntity {
         return (try? Data(contentsOf: f, options: .mappedIfSafe)).map { DisplayRepresentation.Image(data: $0) }
     }
     /// what one kind of widget offers: the user's own first, then the ready-made ones by category
-    static func list(_ group: Int32) async -> ItemCollection<Design> {
+    static func list(_ group: Int32) async -> IntentItemCollection<Design> {
         let all: [(String, Design)] = await drawing { ZujajDrawing.shared.designs(group: group).map { ($0.section, Design(id: $0.id, name: $0.name, size: $0.size, style: $0.style)) } }
         var order: [String] = []; var by: [String: [Design]] = [:]
         for (s, d) in all { if by[s] == nil { order.append(s) }; by[s, default: []].append(d) }
-        return ItemCollection(sections: order.map { s in
+        return IntentItemCollection(sections: order.map { s in
             IntentItemSection<Design>(LocalizedStringResource(stringLiteral: s), items: by[s]!.map { IntentItem($0, title: LocalizedStringResource(stringLiteral: $0.name), subtitle: LocalizedStringResource(stringLiteral: $0.size), image: $0.picture) })
         })
     }
@@ -155,7 +155,7 @@ struct ShotView: View {
     }
 }
 
-func zujaj<I: Choice>(_ kind: String, _ i: I.Type, _ name: LocalizedStringResource, _ about: LocalizedStringResource) -> some WidgetConfiguration {
+func zujaj<I: Choice>(_ kind: String, _ i: I.Type, _ name: LocalizedStringKey, _ about: LocalizedStringKey) -> some WidgetConfiguration {
     AppIntentConfiguration(kind: kind, intent: i, provider: Provider<I>()) { e in
         ShotView(e: e).containerBackground(Color(red: 0.055, green: 0.055, blue: 0.078), for: .widget)
     }

@@ -184,7 +184,7 @@ struct LockView: View {
 // MARK: - The kinds
 
 private let places: [WidgetFamily] = [.accessoryRectangular, .accessoryCircular, .accessoryInline]
-private func plain(_ kind: Int32, _ id: String, _ name: LocalizedStringResource, _ about: LocalizedStringResource, _ f: [WidgetFamily] = places) -> some WidgetConfiguration {
+private func plain(_ kind: Int32, _ id: String, _ name: LocalizedStringKey, _ about: LocalizedStringKey, _ f: [WidgetFamily] = places) -> some WidgetConfiguration {
     StaticConfiguration(kind: "zujaj.lock." + id, provider: LockProvider(kind: kind)) { LockView(kind: kind, e: $0) }.configurationDisplayName(name).description(about).supportedFamilies(f)
 }
 struct LockPrayer: Widget { var body: some WidgetConfiguration { plain(0, "prayer", "Next prayer", "Its time and what is left.") } }
