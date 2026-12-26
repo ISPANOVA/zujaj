@@ -54,6 +54,8 @@ final class HomeScreenTests: XCTestCase {
             sb.swipeUp(); sleep(3); shot("sb_designs_more")
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap(); sleep(3); shot("sb_chosen")
             sb.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.538)).tap(); sleep(3); shot("sb_backs")
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.347)).tap(); sleep(2); shot("sb_back_navy")
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap(); sleep(12); shot("sb_changed")
         }
         XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(3)
         shot("sb_after_edit")
@@ -63,8 +65,8 @@ final class HomeScreenTests: XCTestCase {
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let app = XCUIApplication()
         app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_PRO": "1"]
-        app.launch(); sleep(5); app.coordinate(withNormalizedOffset: CGVector(dx: 0.345, dy: 0.935)).tap(); sleep(3); shot("app_mine")
-        app.launchEnvironment["ZUJAJ_SEED"] = "clock_classic,digital_neon,prayer_hub"; app.launch(); sleep(5); app.coordinate(withNormalizedOffset: CGVector(dx: 0.345, dy: 0.935)).tap(); sleep(3); shot("app_mine_seeded")
+        app.launch(); sleep(5); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.737)).tap(); sleep(2)
+        app.launchEnvironment["ZUJAJ_SEED"] = "clock_classic,digital_neon,prayer_hub"; app.launch(); sleep(5); app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.911)).tap(); sleep(3); shot("app_mine_seeded")
         XCUIDevice.shared.press(.home); sleep(2)
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2)
         let edit = sb.buttons["Edit"]; if edit.waitForExistence(timeout: 4) { edit.tap(); sleep(1) }
@@ -91,7 +93,7 @@ final class HomeScreenTests: XCTestCase {
             for a in [poster, sb] { let q = a.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", t)).firstMatch; if q.exists { return q } }
             return nil
         }
-        if let w = find("Add Widgets") ?? find("widgets") { w.tap() } else { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.36)).tap() }
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.789)).tap()
         sleep(4); shot("lk_widgets"); print("SHEET", poster.debugDescription.prefix(12000))
         sb.swipeUp(); sleep(2); shot("lk_widgets_up")
         if let z = find("Zujaj") { z.tap(); sleep(6); shot("lk_zujaj"); print("ZUJAJ", poster.debugDescription.prefix(9000))
