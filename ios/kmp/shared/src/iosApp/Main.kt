@@ -67,6 +67,10 @@ object ZujajMain {
             StoreLink.load = { d -> x.products(d) }; StoreLink.buy = { id, d -> main { x.buy(id, d) } }; StoreLink.owned = { d -> x.owned { l -> main { d(l) } } }
         }
         IosApp.start()
+        if (test) { // what the control panel's door rests on
+            Secret.set("test", "س1"); val kept = Secret.get("test"); Secret.set("test", null)
+            NSLog("ZUJAJ door: sha ${com.smrh.zujaj.ui.AdminSession.sha("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"} keychain ${kept == "س1" && Secret.get("test") == null} service ${com.smrh.zujaj.ui.AdminSession.otpUrl(Host.context).isNotEmpty()}")
+        }
     }
     private val ICONS = listOf(null, "IconViolet", "IconGold", "IconLight", "IconMint", "IconRose")
     /** shared with the widgets */

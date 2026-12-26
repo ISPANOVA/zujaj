@@ -73,7 +73,7 @@ fun String.format(vararg a: Any?): String {
         val v = l[if (pos.isNotEmpty()) pos.dropLast(1).toInt() - 1 else n++]
         var s = when (c) {
             "d" -> (v as Number).toLong().toString().let { if (',' in fl) group(it) else it }
-            "x", "X" -> (if (v is Long) v.toULong().toString(16) else (v as Number).toInt().toUInt().toString(16)).let { if (c == "X") it.uppercase() else it }
+            "x", "X" -> (if (v is Long) v.toULong().toString(16) else if (v is Byte) v.toUByte().toString(16) else if (v is Short) v.toUShort().toString(16) else (v as Number).toInt().toUInt().toString(16)).let { if (c == "X") it.uppercase() else it }
             "f" -> fixed((v as Number).toDouble(), pr.ifEmpty { "6" }.toInt()).let { if (',' in fl) group(it.substringBefore('.')) + (if ('.' in it) "." + it.substringAfter('.') else "") else it }
             else -> v.toString().let { if (pr.isNotEmpty()) it.take(pr.toInt()) else it }
         }
