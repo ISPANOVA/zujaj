@@ -143,6 +143,8 @@ object ZujajDrawing {
         val busy = File(dir, "busy"); val lv = File(dir, "level"); var level = runCatching { lv.readText().trim().toInt() }.getOrDefault(0)
         if (busy.exists() && stamp - busy.lastModified() > 5_000) { level = (level + 1).coerceAtMost(3); lv.writeText(level.toString()) }
         busy.writeText("1")
+        // a widget that shows nothing yet (just added or changed) gets its first minutes quickly, the full hour comes at the next turn
+        val fresh = !only && dir.listFiles()?.none { it.name.endsWith("_1.png") && stamp - it.lastModified() < 3 * 3600_000L } != false
         val old = dir.listFiles()?.filter { stamp - it.lastModified() > 3 * 3600_000L }
         old?.forEach { it.delete() }
         val locked = Flags.locked(st)
@@ -152,7 +154,7 @@ object ZujajDrawing {
         val dens = scale.toFloat().coerceAtMost(if (family == 2) (if (moves) 2f else 2.4f) else if (moves) 2.5f else 3f) * floatArrayOf(1f, 0.8f, 0.6f, 0.45f)[level]
         val begun = monotonic()
         // a slow phone gets a shorter timeline rather than a late one
-        for (i in 0 until n) if (i < 2 || monotonic() - begun < 9_000_000_000L) kotlinx.cinterop.autoreleasepool {
+        for (i in 0 until n) if (i < 3 || monotonic() - begun < (if (fresh) 1_500_000_000L else 9_000_000_000L)) kotlinx.cinterop.autoreleasepool {
             val at = if (i == 0) stamp else (stamp / 60_000 + i) * 60_000 + 20
             Clock.ahead = at - stamp + if (i == 0) 0 else 30
             try {
