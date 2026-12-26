@@ -78,6 +78,18 @@ final class HomeScreenTests: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(2)
     }
 
+    func testPanel() {
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_OPEN": "settings"]
+        app.launch(); sleep(8)
+        for _ in 0..<9 { app.swipeUp(); usleep(700_000) }
+        sleep(2); shot("ap_bottom"); print("PANEL", app.debugDescription.suffix(5000))
+        let v = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1.0.1'")).firstMatch
+        if v.exists { let c = v.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)); for _ in 0..<7 { c.tap() } }
+        sleep(3); shot("ap_gate")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap(); sleep(2); app.typeText("not the password\n"); sleep(2); shot("ap_wrong")
+    }
+
     func testLock() {
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let app = XCUIApplication()
