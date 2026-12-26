@@ -25,12 +25,38 @@ import zcompat.Host
  */
 object WidgetUpdater {
     private const val KEY = "ios_ids"
-    fun allIds(ctx: Context): List<Int> = Prefs.getString(KEY).split(',').mapNotNull { it.toIntOrNull() }
+    private const val USED = "ios_used"
+    private fun ids(k: String) = Prefs.getString(k).split(',').mapNotNull { it.toIntOrNull() }
+    /** the designs the user made */
+    fun mine(ctx: Context): List<Int> = ids(KEY)
+    /** …and the ready-made ones a widget shows without being saved first */
+    fun allIds(ctx: Context): List<Int> = mine(ctx) + ids(USED)
     fun add(cfg: WidgetConfig): Int {
-        val ids = allIds(Host.context); val id = (ids.maxOrNull() ?: 0) + 1
-        Prefs.saveWidgetConfig(id, cfg); Prefs.setString(KEY, (ids + id).joinToString(",")); Host.reloadWidgets(); return id
+        val ids = mine(Host.context); val id = (ids.maxOrNull() ?: 0) + 1
+        Prefs.saveWidgetConfig(id, cfg); Prefs.setString(KEY, (ids + id).joinToString(","))
+        Catalog.byId(cfg.styleId)?.let { Prefs.setString("ios_pin_${familyOf(it.shape)}", "") } // the newest one shows by itself again
+        Host.reloadWidgets(); return id
     }
-    fun remove(id: Int) { Prefs.setString(KEY, allIds(Host.context).filter { it != id }.joinToString(",")); Prefs.deleteWidgetConfig(id); Host.reloadWidgets() }
+    fun remove(id: Int) { Prefs.setString(KEY, mine(Host.context).filter { it != id }.joinToString(",")); Prefs.deleteWidgetConfig(id); Host.reloadWidgets() }
+
+    fun readyId(style: String) = -(style.hashCode() and 0x3fffffff) - 2
+    /** A ready-made design on the Home Screen gets a place of its own for its counters, colours and data. */
+    fun useReady(style: String): Int {
+        val id = readyId(style)
+        if (Prefs.widgetConfig(id) == null) Catalog.byId(style)?.let { Prefs.saveWidgetConfig(id, it.defaultConfig()) }
+        if (id !in ids(USED)) Prefs.setString(USED, (ids(USED) + id).takeLast(24).joinToString(","))
+        return id
+    }
+    /** 0 small, 1 medium, 2 large */
+    fun familyOf(s: Shape) = when (s) { Shape.SMALL -> 0; Shape.WIDE, Shape.BANNER -> 1; else -> 2 }
+    fun pin(family: Int, id: Int) { Prefs.setString("ios_pin_$family", if (id > 0) "$id" else ""); Host.reloadWidgets() }
+    /** The saved design a widget of this size shows while no design is chosen in it: the one picked in "my widgets", else the newest of its size. */
+    fun shown(family: Int, cats: Set<com.smrh.zujaj.catalog.Cat>? = null): Int? {
+        fun st(i: Int) = Prefs.widgetConfig(i)?.let { Catalog.byId(it.styleId) }
+        val m = mine(Host.context)
+        if (cats == null) Prefs.getString("ios_pin_$family").toIntOrNull()?.let { if (it in m && st(it) != null) return it }
+        return m.reversed().firstOrNull { i -> st(i)?.let { familyOf(it.shape) == family && (cats == null || it.cat in cats) } == true }
+    }
     fun shapeOf(ctx: Context, id: Int): Shape = Prefs.widgetConfig(id)?.let { Catalog.byId(it.styleId)?.shape } ?: Shape.SMALL
     fun configFor(ctx: Context, id: Int): WidgetConfig = Prefs.widgetConfig(id) ?: Catalog.all.first().defaultConfig()
 

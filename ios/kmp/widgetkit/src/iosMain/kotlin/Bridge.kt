@@ -36,7 +36,7 @@ import platform.darwin.*
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the WidgetKit extension asks for. */
-class DesignInfo(val id: Int, val name: String, val size: String)
+class DesignInfo(val id: String, val name: String, val size: String, val section: String, val style: String)
 /** A button on the picture, in points. [url] opens something; otherwise [cmd] runs inside the widget. */
 class HitInfo(val x: Double, val y: Double, val w: Double, val h: Double, val url: String?, val cmd: String, val arg: String)
 class ShotInfo(val at: Double, val file: String)
@@ -50,26 +50,47 @@ object ZujajDrawing {
         val base = used()
         ZujajMain.basics(); ZujajMain.screen(); Host.density = scale.toFloat(); Host.pictureCache = 2 * 1024 * 1024; Prefs.init(ctx); com.smrh.zujaj.ads.AdUnlock.init(ctx); Flags.cached(); Host.testing = Prefs.getString("ios_test") == "1"; note("start, $base before")
     }
-    /** family: 0 small, 1 medium, 2 large, 3 the wide lock-screen one, 4 the round lock-screen one */
-    private fun fits(s: Shape, family: Int) = when (family) { 0, 4 -> s == Shape.SMALL; 1, 3 -> s == Shape.WIDE || s == Shape.BANNER; else -> s == Shape.LARGE || s == Shape.XL || s == Shape.TALL }
-    fun designs(): List<DesignInfo> {
-        start(3.0); val ar = Prefs.isArabicUi
-        return WidgetUpdater.allIds(ctx).reversed().mapNotNull { id -> Prefs.widgetConfig(id)?.let { c -> Catalog.byId(c.styleId) }?.let { DesignInfo(id, it.name(ar), com.smrh.zujaj.ui.iosSize(it.shape)) } }
+    /** The kinds in the widget gallery, by number: which designs each offers. 0 = all of them. */
+    private val groups: List<Set<Cat>?> = listOf(null, setOf(Cat.CLOCK, Cat.DIGITAL, Cat.LIVE), setOf(Cat.DATE, Cat.CALLI, Cat.COUNTERS), setOf(Cat.PRAYER, Cat.ISLAMIC), setOf(Cat.WEATHER), setOf(Cat.SPORT),
+        setOf(Cat.PHOTO, Cat.QUOTES, Cat.PEOPLE), setOf(Cat.SYSTEM, Cat.TOOLS, Cat.MEDIA, Cat.HABITS, Cat.NOTES, Cat.FOCUS, Cat.SEARCH, Cat.APPS))
+    /** Every design a widget can show: "s…" = saved by the user, "c…" = ready-made. */
+    fun designs(group: Int): List<DesignInfo> {
+        start(3.0); val ar = Prefs.isArabicUi; val g = groups[group]
+        val mine = WidgetUpdater.mine(ctx).reversed().mapNotNull { id -> Prefs.widgetConfig(id)?.let { c -> Catalog.byId(c.styleId) }?.takeIf { g == null || it.cat in g }?.let { DesignInfo("s$id", it.name(ar), size(it), if (ar) "تصميماتي" else "My designs", it.id) } }
+        return mine + Cat.entries.filter { g == null || it in g }.flatMap { c -> Flags.visible().filter { it.cat == c }.map { DesignInfo("c${it.id}", it.name(ar), size(it), if (ar) c.ar else c.en, it.id) } }
     }
-    /** The design to show: the chosen one, else the newest that fits this size, else the newest of all. */
-    private fun pick(id: Int, family: Int): Pair<Int, WidgetConfig>? {
-        fun ok(i: Int) = Prefs.widgetConfig(i)?.takeIf { Catalog.byId(it.styleId) != null }?.let { i to it }
-        if (id > 0) ok(id)?.let { return it }
-        val all = WidgetUpdater.allIds(ctx).reversed()
-        return all.firstNotNullOfOrNull { i -> ok(i)?.takeIf { fits(Catalog.byId(it.second.styleId)!!.shape, family) } } ?: all.firstNotNullOfOrNull { ok(it) }
+    private fun size(st: com.smrh.zujaj.catalog.WidgetStyle) = com.smrh.zujaj.ui.iosSize(st.shape) + if (Flags.locked(st)) " · Pro" else ""
+    fun find(ids: List<String>): List<DesignInfo> { val all = designs(0).associateBy { it.id }; return ids.mapNotNull { all[it] } }
+
+    /** The design to show: the chosen one, else the one the app says for this size, else a ready-made one. */
+    private fun pick(id: String, group: Int, family: Int): Pair<Int, WidgetConfig> {
+        fun ready(style: String) = WidgetUpdater.readyId(style).let { it to (Prefs.widgetConfig(it) ?: Catalog.byId(style)!!.defaultConfig()) }
+        if (id.startsWith("s")) id.drop(1).toIntOrNull()?.let { i -> Prefs.widgetConfig(i)?.takeIf { Catalog.byId(it.styleId) != null }?.let { return i to it } }
+        if (id.startsWith("c") && Catalog.byId(id.drop(1)) != null) return ready(id.drop(1))
+        val g = groups[group]
+        WidgetUpdater.shown(family, g)?.let { i -> return i to Prefs.widgetConfig(i)!! }
+        val fit = Flags.visible().filter { (g == null || it.cat in g) && WidgetUpdater.familyOf(it.shape) == family }.ifEmpty { Catalog.all.filter { g == null || it.cat in g } }
+        return ready((fit.filter { !Flags.locked(it) }.ifEmpty { fit }).let { l -> l.firstOrNull { it.popular } ?: l.first() }.id)
+    }
+    private val backs = intArrayOf(0, 0, 0xFF0B0B0F.toInt(), 0xFFF6F6F8.toInt(), 0xFF2A2A33.toInt(), 0xFF12244A.toInt(), 0xFF3B1F6B.toInt(), 0xFF0F3D2E.toInt(), 0xFF4A1020.toInt(), 0xFFE7B75F.toInt(), 0)
+    private val inks = intArrayOf(0, 0xFFFFFFFF.toInt(), 0xFF111116.toInt(), 0xFFE7B75F.toInt(), 0xFFFF5A5F.toInt(), 0xFF4DB5FF.toInt(), 0xFF4CD98A.toInt(), 0xFFA78BFF.toInt(), 0xFFFF7AB6.toInt(), 0xFFFF9F43.toInt())
+    /** The background and colours chosen in "Edit Widget". 0 = as the design has them. */
+    private fun look(c0: WidgetConfig, back: Int, ink0: Int, accent: Int): WidgetConfig {
+        var c = c0
+        val pale = back == 3 || back == 9; val ink = if (ink0 == 0 && pale) 2 else ink0
+        c = when (back) { 0 -> c; 1 -> c.copy(bg = false); 10 -> c.copy(bg = true, fill = com.smrh.zujaj.model.Fill.GLASS); else -> c.copy(bg = true, fill = com.smrh.zujaj.model.Fill.SOLID, bgColor = backs[back], bgAlpha = 100, dayTint = false) }
+        if (ink > 0) { val a = inks[ink]; val soft = (a and 0xFFFFFF) or 0xB8000000.toInt(); c = c.copy(color1 = a, color2 = soft, timeColor = a, dayColor = a, hijriColor = a, nameColor = soft, minGrad = false, hourGrad = false, dayGrad = false, gradTime = false) }
+        if (accent > 0) { val a = inks[accent]; c = c.copy(accent = a, accent2 = a, nextColor = a) }
+        return c
     }
     /**
      * Fresh weather and scores for this widget. Blocking, a few seconds at most, and only when the design shows any and the
      * last look is a while ago: a press on the beads must answer at once.
      */
-    fun refresh(id: Int, family: Int) {
+    fun refresh(id: String, group: Int, family: Int) {
         start(3.0)
-        val st = pick(id, family)?.let { Catalog.byId(it.second.styleId) } ?: return
+        val (wid, cfg0) = pick(id, group, family); val st = Catalog.byId(cfg0.styleId) ?: return
+        if (wid < 0) WidgetUpdater.useReady(st.id)
         val match = st.id.startsWith("match_") || st.id.startsWith("sport_"); val sky = Upd.WEATHER in st.upd
         val stamp = "ios_ref_" + if (match) "m" else "w"; val now = System.currentTimeMillis()
         if (!match && !sky || now - (Prefs.getString(stamp).toLongOrNull() ?: 0L) < (if (match) 4 else 20) * 60_000L) return
@@ -99,17 +120,16 @@ object ZujajDrawing {
             else -> {}
         }
     }
-    fun chooser(): Boolean { start(3.0); return WidgetUpdater.allIds(ctx).isEmpty() }
     fun arabic(): Boolean { start(3.0); return Prefs.isArabicUi }
 
     /** Draws the coming hour (one picture a minute for clocks, one for the rest) into files the widget shows. */
-    fun plan(id: Int, family: Int, w: Double, h: Double, scale: Double, slot: String, only: Boolean, spot: Int): PlanInfo? {
+    fun plan(id: String, group: Int, family: Int, w: Double, h: Double, scale: Double, slot: String, only: Boolean, spot: Int, back: Int, ink: Int, accent: Int): PlanInfo? {
         start(scale)
-        val (wid, own) = pick(id, family) ?: return null
+        val (wid, saved) = pick(id, group, family); val own = look(saved, back, ink, accent)
         val st = Catalog.byId(own.styleId)!!; val ar = Prefs.isArabicUi
-        // the lock screen shows the content without its card; on the Home Screen the card gets the corners iOS cuts
+        // the card gets the corners iOS cuts
         val u = minOf(w / st.shape.dw, h / st.shape.dh)
-        val cfg = if (family >= 3) own.copy(bg = false, color1 = -1, color2 = 0xCCFFFFFF.toInt()) else own.copy(corner = (24 / u).toInt().coerceIn(12, 40).coerceAtMost(maxOf(own.corner, 20)))
+        val cfg = own.copy(corner = (24 / u).toInt().coerceIn(12, 40).coerceAtMost(maxOf(own.corner, 20)))
         val dir = File("/zujaj/cache/w_$slot").also { it.mkdirs() }
         val stamp = System.currentTimeMillis()
         // the last drawing never finished: iOS stopped it for memory, so draw smaller this time
@@ -183,5 +203,71 @@ object ZujajDrawing {
         return HitInfo(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble(), url, cmd, if (cmd.isEmpty()) "" else "$id|$arg")
     }
     /** A button inside the widget was pressed. */
-    fun press(cmd: String, arg: String) { start(3.0); val (id, a) = arg.split('|', limit = 2); if (cmd == "media") { Music.command(a); return }; WidgetActions.run(id.toInt(), cmd, a) }
+    fun press(cmd: String, arg: String) { start(3.0); val (id, a) = arg.split('|', limit = 2); if (cmd == "lockbead") { Prefs.setString("lock_beads", if (a == "0") "0" else "${beads() + 1}"); return }; if (cmd == "media") { Music.command(a); return }; WidgetActions.run(id.toInt(), cmd, a) }
+
+    // ------------------------------------------------------------------------------------------------ the lock screen
+    private fun beads() = Prefs.getString("lock_beads").toIntOrNull() ?: 0
+    private fun clock(t: Long, ar: Boolean): String { val z = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()); val m = z.minute.toString().padStart(2, '0'); return if (Host.is24h) "${z.hour}:$m" else "${(z.hour + 11) % 12 + 1}:$m " + if (ar) (if (z.hour < 12) "ص" else "م") else if (z.hour < 12) "AM" else "PM" }
+    fun clubs(): List<ClubInfo> { start(3.0); val ar = Prefs.isArabicUi; return com.smrh.zujaj.data.MatchRepo.teams.mapIndexed { i, t -> ClubInfo(i, t.name(ar)) } }
+    private fun badge(url: String, n: String): String? = runCatching {
+        val b = com.smrh.zujaj.data.MatchRepo.logo(ctx, url, fetch = true) ?: return null; val s = Bitmap.createScaledBitmap(b, 96, 96, true)
+        val f = File("/zujaj/cache/lock_$n.png"); f.writeBytes(s.encode(Bitmap.CompressFormat.PNG, 100)!!); f.real }.getOrNull()
+
+    /** The words and numbers of a lock-screen widget at the moment [at] (seconds); Swift lays them out with the system's own type. kind: see Lock.swift. opt: the event or club. */
+    fun lock(kind: Int, opt: Int, at: Double): LockInfo {
+        start(3.0); val ar = Prefs.isArabicUi; val t = { en: String, a: String -> if (ar) a else en }
+        val real = System.currentTimeMillis(); val now = maxOf(real, (at * 1000).toLong()); Clock.ahead = now - real
+        val zone = java.time.ZoneId.systemDefault(); val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun start(d: java.time.LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
+        val midnight = start(today.plusDays(1)) + 1000
+        try {
+            return when (kind) {
+                0, 1 -> {
+                    val d = com.smrh.zujaj.data.PrayerRepo.today(now); val n = d.next
+                    val rows = d.five.map { LockRow(if (ar) it.ar else it.en, clock(it.time, ar).removeSuffix(" ص").removeSuffix(" م").removeSuffix(" AM").removeSuffix(" PM"), it.key == n.key && it.time >= now) }
+                    LockInfo(if (ar) n.ar else n.en, clock(n.time, ar), Prefs.cityName, "", d.progress.toDouble(), d.prev.time / 1000.0, n.time / 1000.0, "moon.stars.fill", rows, null, null, n.time / 1000.0 + 1, "zujaj://open/cat:PRAYER", ar)
+                }
+                2 -> { val h = com.smrh.zujaj.data.Calendars.hijri(today); val c = com.smrh.zujaj.data.Calendars
+                    LockInfo(c.dayName(today, ar), "${today.dayOfMonth}", c.monthName(today.monthValue, ar), "${h.day} ${c.hijriMonth(h.month, ar)} ${h.year}", 0.0, 0.0, 0.0, "calendar", emptyList(), null, null, midnight / 1000.0, "zujaj://open/cat:DATE", ar) }
+                3 -> { val b = beads(); val names = listOf(t("Subhan Allah", "سبحان الله"), t("Alhamdulillah", "الحمد لله"), t("Allahu Akbar", "الله أكبر"))
+                    LockInfo(names[(b / 33) % 3], "${b % 33}", t("Total $b", "المجموع $b"), "", (b % 33) / 33.0, 0.0, 0.0, "circle.hexagonpath", emptyList(), null, null, 0.0, "zujaj://open/cat:ISLAMIC", ar) }
+                4 -> {
+                    var w = com.smrh.zujaj.data.WeatherRepo.main()
+                    if (w == null || real - w.updated > 25 * 60_000L) { runBlocking { withTimeoutOrNull(9_000) { withContext(Dispatchers.IO) { runCatching { Scheduler.refreshWeatherIfNeeded(ctx) } } } }; w = com.smrh.zujaj.data.WeatherRepo.main() }
+                    val f = { x: Double -> com.smrh.zujaj.data.WeatherRepo.fmt(x) }
+                    if (w == null) LockInfo(Prefs.cityName, "–", t("No connection", "مفيش نت"), "", 0.0, 0.0, 0.0, "cloud.fill", emptyList(), null, null, now / 1000.0 + 600, "zujaj://open/cat:WEATHER", ar)
+                    else LockInfo(w.city.ifBlank { Prefs.cityName }, f(w.temp), com.smrh.zujaj.data.WeatherRepo.condName(w.cond, ar), "↑${f(w.hi)}  ↓${f(w.lo)}", ((w.temp - w.lo) / (w.hi - w.lo).coerceAtLeast(1.0)).coerceIn(0.0, 1.0), 0.0, 0.0,
+                        when (w.cond) { com.smrh.zujaj.data.Cond.CLEAR -> if (w.night) "moon.stars.fill" else "sun.max.fill"; com.smrh.zujaj.data.Cond.PARTLY -> if (w.night) "cloud.moon.fill" else "cloud.sun.fill"; com.smrh.zujaj.data.Cond.RAIN -> "cloud.rain.fill"; com.smrh.zujaj.data.Cond.SNOW -> "cloud.snow.fill"; com.smrh.zujaj.data.Cond.STORM -> "cloud.bolt.rain.fill"; com.smrh.zujaj.data.Cond.FOG -> "cloud.fog.fill"; else -> "cloud.fill" },
+                        emptyList(), null, null, now / 1000.0 + 40 * 60, "zujaj://open/cat:WEATHER", ar)
+                }
+                5 -> {
+                    val repo = com.smrh.zujaj.data.MatchRepo
+                    val team = if (opt >= 0) repo.team(opt) else WidgetUpdater.allIds(ctx).reversed().mapNotNull { Prefs.widgetConfig(it) }.firstOrNull { it.styleId.startsWith("match_") }?.let { repo.teamOf(it) } ?: repo.teams.firstOrNull { it.en == "Barcelona" } ?: repo.team(0)
+                    if (repo.stale(team)) runBlocking { withTimeoutOrNull(12_000) { withContext(Dispatchers.IO) { runCatching { repo.refresh(ctx, team) } } } }
+                    val m = repo.cached(team)?.focus
+                    if (m == null) LockInfo(team.name(ar), "–", t("No match yet", "مفيش ماتش لسه"), "", 0.0, 0.0, 0.0, "soccerball", emptyList(), badge(team.badge, "h"), null, now / 1000.0 + 1800, "zujaj://open/cat:SPORT", ar)
+                    else {
+                        val d = java.time.Instant.ofEpochMilli(m.time).atZone(zone).toLocalDate(); val left = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+                        val day = when { m.live -> m.clock.ifBlank { t("Live", "مباشر") }; m.done -> t("Full time", "انتهت"); left == 0L -> t("Today", "النهارده"); left == 1L -> t("Tomorrow", "بكرة"); else -> com.smrh.zujaj.data.Calendars.dayName(d, ar) + " ${d.dayOfMonth}" }
+                        val score = m.live || m.done
+                        val next = when { m.live -> now + 5 * 60_000L; !m.done && m.time > now -> minOf(m.time + 60_000L, now + 3600_000L); else -> now + 30 * 60_000L }
+                        LockInfo(repo.name(m.home.name, ar), if (score) "${m.home.score} - ${m.away.score}" else clock(m.time, ar), repo.name(m.away.name, ar), day, if (score) 1.0 else 0.0, 0.0, if (!score) m.time / 1000.0 else 0.0, "soccerball", emptyList(), badge(m.home.logo, "h"), badge(m.away.logo, "a"), next / 1000.0, "zujaj://open/cat:SPORT", ar)
+                    }
+                }
+                6 -> { val len = if (today.isLeapYear()) 366 else 365; val p = today.dayOfYear.toDouble() / len
+                    LockInfo("${today.year}", "${(p * 100).toInt()}%", t("${len - today.dayOfYear} days left", "فاضل ${len - today.dayOfYear} يوم"), "", p, 0.0, 0.0, "hourglass", emptyList(), null, null, midnight / 1000.0, "zujaj://open/cat:DATE", ar) }
+                7 -> { val c = com.smrh.zujaj.data.Calendars
+                    fun hijri(m: Int, day: Int): java.time.LocalDate { var d = today; repeat(400) { val h = c.hijri(d); if (h.month == m && h.day == day) return d; d = d.plusDays(1) }; return today }
+                    val (name, d) = when (opt) { 1 -> t("Eid al-Fitr", "عيد الفطر") to hijri(10, 1); 2 -> t("Eid al-Adha", "عيد الأضحى") to hijri(12, 10); 3 -> t("New Year", "السنة الجديدة") to java.time.LocalDate.of(today.year + 1, 1, 1); else -> t("Ramadan", "رمضان") to hijri(9, 1) }
+                    val left = java.time.temporal.ChronoUnit.DAYS.between(today, d)
+                    LockInfo(name, "$left", t("days left", "يوم فاضل"), "${c.dayName(d, ar)} ${d.dayOfMonth} ${c.monthName(d.monthValue, ar)}", 1 - (left / 355.0).coerceIn(0.0, 1.0), 0.0, 0.0, if (opt == 3) "sparkles" else "moon.stars.fill", emptyList(), null, null, midnight / 1000.0, "zujaj://open/cat:COUNTERS", ar) }
+                else -> { val b = zcompat.device()
+                    LockInfo(t("Battery", "البطارية"), if (b.battery in 0..100) "${b.battery}%" else "–", if (b.charging) t("Charging", "بيشحن") else "", "", (b.battery / 100.0).coerceIn(0.0, 1.0), 0.0, 0.0, if (b.charging) "battery.100.bolt" else if (b.battery > 60) "battery.75" else if (b.battery > 30) "battery.50" else "battery.25", emptyList(), null, null, now / 1000.0 + 900, "zujaj://open/cat:SYSTEM", ar) }
+            }
+        } finally { Clock.ahead = 0; note("lock $kind") }
+    }
 }
+
+class ClubInfo(val id: Int, val name: String)
+class LockRow(val name: String, val value: String, val on: Boolean)
+class LockInfo(val title: String, val big: String, val sub: String, val foot: String, val value: Double, val from: Double, val to: Double, val icon: String, val rows: List<LockRow>, val img1: String?, val img2: String?, val reloadAt: Double, val tap: String, val arabic: Boolean)

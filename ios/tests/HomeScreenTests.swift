@@ -19,7 +19,7 @@ final class HomeScreenTests: XCTestCase {
 
     func testWidgets() {
         let app = XCUIApplication()
-        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_SEED": "clock_classic,prayer_hub,match_hub,digital_neon,sig_beads"]
+        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_PRO": "1", "ZUJAJ_SEED": "clock_classic,prayer_hub,match_hub,digital_neon,sig_beads"]
         app.launch(); sleep(6)
         XCUIDevice.shared.press(.home); sleep(2)
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -45,7 +45,40 @@ final class HomeScreenTests: XCTestCase {
                 shot("sb_pressed")
             }
         }
-        sleep(75); shot("sb_home_minute_later")
-        shot("sb_after_taps")
+        // choose another design in the widget itself
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).press(forDuration: 1.6); sleep(2); shot("sb_menu")
+        let ed = sb.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Edit Widget'")).firstMatch
+        if ed.waitForExistence(timeout: 4) {
+            ed.tap(); sleep(4); shot("sb_edit"); print("EDIT", sb.debugDescription.prefix(9000))
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)).tap(); sleep(8); shot("sb_designs"); print("DESIGNS", sb.debugDescription.prefix(9000))
+        }
+        XCUIDevice.shared.press(.home); sleep(2); XCUIDevice.shared.press(.home); sleep(3)
+        shot("sb_after_edit")
+    }
+
+    func testGallery() {
+        let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_PRO": "1"]
+        app.launch(); sleep(5); shot("app_mine")
+        XCUIDevice.shared.press(.home); sleep(2)
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2)
+        let edit = sb.buttons["Edit"]; if edit.waitForExistence(timeout: 4) { edit.tap(); sleep(1) }
+        let add = sb.buttons["Add Widget"]; if add.waitForExistence(timeout: 4) { add.tap() }
+        sleep(2)
+        let search = sb.searchFields.firstMatch; if search.waitForExistence(timeout: 6) { search.tap(); search.typeText("Zujaj") }
+        sleep(3); sb.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.291)).tap(); sleep(6)
+        for k in 0..<24 { if k % 3 == 1 || k == 0 { sleep(3); shot("sb_kind_\(k)") }; sb.swipeLeft(); usleep(900_000) }
+        XCUIDevice.shared.press(.home); sleep(2)
+    }
+
+    func testLock() {
+        let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = XCUIApplication()
+        app.launchEnvironment = ["ZUJAJ_TEST": "1", "ZUJAJ_LANG": "ar", "ZUJAJ_SKIP": "1", "ZUJAJ_PRO": "1"]
+        app.launch(); sleep(5)
+        let lock = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(lock); sleep(2); XCUIDevice.shared.perform(lock); sleep(2); shot("lk_start")
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 2.2); sleep(4); shot("lk_hold"); print("LOCK", sb.debugDescription.prefix(9000))
     }
 }

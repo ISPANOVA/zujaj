@@ -23,7 +23,7 @@ object StoreLink {
     var buy: (id: String, (String) -> Unit) -> Unit = { _, d -> d("error") }
     /** the products owned right now */
     var owned: ((List<String>) -> Unit) -> Unit = {}
-    /** a copy installed outside the App Store has no store: everything is open so it can be tried */
+    /** a copy installed outside the App Store: nothing can be bought in it, so Settings has a switch to try Pro */
     var trialBuild = false
 }
 
@@ -41,12 +41,15 @@ object Billing {
     fun refreshWall() { _wall.value = Prefs.wallOwned }
     fun consumeMessage() { _message.value = null }
     fun init(ctx: Context) {
-        if (StoreLink.trialBuild) { if (!Prefs.purchasedPro) Prefs.purchasedPro = true; if (!Prefs.purchasedWall) Prefs.purchasedWall = true }
+        // earlier trial copies opened Pro by themselves: it is off again until the user turns it on
+        if (StoreLink.trialBuild && Prefs.getString("trial_real") != "1") { Prefs.purchasedPro = false; Prefs.purchasedWall = false; Prefs.setString("trial_real", "1") }
         _pro.value = Prefs.isPro; _wall.value = Prefs.wallOwned
         if (StoreLink.trialBuild) return
         StoreLink.load { id, price, trial -> Plan.entries.firstOrNull { it.productId == id }?.let { _prices.value += it to PlanPrice(it, price, trial) } ?: run { _wallPlans.value += id to WallPlan(id, price) } }
         restore()
     }
+    /** the switch in the Settings of a trial copy */
+    fun tryPro(on: Boolean) { if (!StoreLink.trialBuild) return; Prefs.purchasedPro = on; Prefs.purchasedWall = on; refreshPro() }
     fun recheck() = restore()
     fun restore() { if (!StoreLink.trialBuild) StoreLink.owned { apply(it) } }
     private fun apply(ids: List<String>) {

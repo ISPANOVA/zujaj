@@ -67,7 +67,6 @@ object ZujajMain {
             StoreLink.load = { d -> x.products(d) }; StoreLink.buy = { id, d -> main { x.buy(id, d) } }; StoreLink.owned = { d -> x.owned { l -> main { d(l) } } }
         }
         IosApp.start()
-        if (!Storage.shared && !test) Host.toast.value = monotonic() to com.smrh.zujaj.ui.tr("Widgets can't see your designs: the app was signed without its shared folder", "الويدجت مش شايفة تصميماتك: التطبيق اتسطب من غير المجلد المشترك")
     }
     private val ICONS = listOf(null, "IconViolet", "IconGold", "IconLight", "IconMint", "IconRose")
     /** shared with the widgets */

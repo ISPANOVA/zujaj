@@ -94,7 +94,7 @@ def resources():
     write(OUT / (P + "R.kt"), "\n".join(o) + "\n")
     # fonts and translations travel as plain files
     z = HERE / "zassets"
-    for d, files in (("font", (APP / "res/font").glob("*.ttf")), ("i18n", (APP / "assets/i18n").glob("*.json"))):
+    for d, files in (("font", (APP / "res/font").glob("*.ttf")), ("i18n", (APP / "assets/i18n").glob("*.json")), ("thumbs", (HERE / "thumbs").glob("*.jpg"))):
         (z / d).mkdir(parents=True, exist_ok=True)
         for f in files:
             t = z / d / f.name

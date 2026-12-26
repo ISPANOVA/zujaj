@@ -21,5 +21,6 @@ object ZujajCoreApp {
     fun tr(en: String, ar: String) = com.smrh.zujaj.ui.tr(en, ar)
     /** for the automatic screenshots: a few saved designs */
     fun seed(ids: List<String>) = ids.forEach { s -> com.smrh.zujaj.catalog.Catalog.byId(s)?.let { com.smrh.zujaj.widget.WidgetUpdater.add(it.defaultConfig()) } }
+    fun tryPro() = com.smrh.zujaj.billing.Billing.tryPro(true)
     fun set(key: String, value: String) = com.smrh.zujaj.data.Prefs.setString(key, value)
 }

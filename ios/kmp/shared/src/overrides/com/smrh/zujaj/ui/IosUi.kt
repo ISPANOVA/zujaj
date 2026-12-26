@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -75,7 +77,8 @@ fun PlaceSteps(shape: Shape?) {
     val steps = listOf(
         tr("Go to the Home Screen and hold an empty spot", "روح للشاشة الرئيسية ودوس مطوّل على مكان فاضي"),
         tr("Edit → Add Widget → Zujaj", "تعديل ← إضافة ويدجت ← زجاج"),
-        tr("Choose the ", "اختار ") + (shape?.let { iosSize(it) } ?: "") + tr(" and tap Add", " واضغط إضافة"),
+        tr("Choose the ", "اختار ") + (shape?.let { iosSize(it) } ?: "") + tr(" and tap Add: this design shows by itself", " واضغط إضافة: التصميم ده هيظهر لوحده"),
+        tr("For another design: hold the widget → Edit Widget → Design", "عايز تصميم تاني؟ دوس مطوّل على الويدجت ← تعديل الويدجت ← التصميم"),
     )
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         steps.forEachIndexed { i, s ->
@@ -115,6 +118,54 @@ fun GlassRow() {
             TextButton(onClick = { f.delete(); ver++; com.smrh.zujaj.widget.WidgetUpdater.updateAll(Host.context) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Turn off", "إيقاف"), color = Z.sub) }
         }
     }
+}
+
+/** "My widgets": what each size shows on the Home Screen, changed from here. */
+@Composable
+fun WidgetPanel(m: Modifier = Modifier) {
+    val ver by Prefs.version.collectAsState()
+    var open by remember { mutableIntStateOf(-1) }
+    val names = listOf(iosSize(Shape.SMALL), iosSize(Shape.WIDE), iosSize(Shape.LARGE))
+    Column(m.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!zcompat.Storage.shared && !Host.testing) Text(tr("This copy was installed without the folder the app shares with its widgets, so your designs and colours can't reach them. The ready-made designs still work: hold a widget → Edit Widget.", "النسخة دي اتسطبت من غير المجلد المشترك بين التطبيق والويدجت، فتصميماتك وألوانك مش هتوصلها. التصميمات الجاهزة شغالة: دوس مطوّل على الويدجت ← تعديل الويدجت."),
+            fontSize = 13.sp, color = Color(0xFFFFC266), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x22FFB03A)).padding(12.dp))
+        Text(tr("On your screen now", "اللي على شاشتك دلوقتي"), fontSize = 13.sp, color = Z.sub, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (f in 0..2) {
+                val st = remember(ver) { com.smrh.zujaj.widget.WidgetUpdater.shown(f)?.let { Prefs.widgetConfig(it) }?.let { Catalog.byId(it.styleId) } }
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(16.dp)).clickable { open = f }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text(names[f], fontSize = 12.sp, color = Z.sub, maxLines = 1)
+                    Text(st?.name(Prefs.isArabicUi) ?: tr("Ready-made", "تصميم جاهز"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Z.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(tr("Change", "غيّر"), fontSize = 13.sp, color = LocalAccent.current, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+    if (open < 0) return
+    val f = open
+    val mine = remember(ver) { com.smrh.zujaj.widget.WidgetUpdater.mine(Host.context).reversed().mapNotNull { id -> Prefs.widgetConfig(id)?.let { c -> Catalog.byId(c.styleId)?.let { Triple(id, c, it) } } } }
+    ZDialog(Icons.Rounded.BlurOn, names[f], tr("Tap the design this size shows. Any design fits any size.", "اضغط على التصميم اللي الحجم ده يعرضه. أي تصميم بينفع لأي حجم."), onDismiss = { open = -1 }) {
+        if (mine.isEmpty()) Text(tr("Save a design first: open any widget and tap Apply.", "احفظ تصميم الأول: افتح أي ويدجت واضغط إضافة للشاشة."), color = Z.sub, fontSize = 14.sp)
+        else androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(mine.size, key = { mine[it].first }) { i ->
+                val (id, cfg, st) = mine[i]; val on = com.smrh.zujaj.widget.WidgetUpdater.shown(f) == id
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) LocalAccent.current.copy(alpha = 0.16f) else Z.surface).clickable { com.smrh.zujaj.widget.WidgetUpdater.pin(f, id); open = -1 }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(84.dp, 60.dp), contentAlignment = Alignment.Center) { WidgetPreview(cfg, Modifier.width(if (st.shape == Shape.SMALL) 56.dp else 84.dp), density = 1.6f) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { Text(st.name(Prefs.isArabicUi), color = Z.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text(iosSize(st.shape), color = Z.sub, fontSize = 12.sp) }
+                }
+            }
+        }
+    }
+}
+
+/** A copy installed outside the App Store can't sell anything: this switch shows the app as a Pro user sees it. */
+@Composable
+fun TrialRow() {
+    if (!com.smrh.zujaj.billing.StoreLink.trialBuild) return
+    val ver by Prefs.version.collectAsState()
+    SwitchRow(tr("Try Pro (test copy)", "جرّب برو (نسخة تجربة)"), remember(ver) { Prefs.purchasedPro }, sub = tr("Not a subscription. Only in copies installed from a computer.", "ده مش اشتراك. موجود بس في النسخة اللي بتتسطب من الكمبيوتر."), icon = Icons.Rounded.BlurOn, iconColor = Color(0xFFE7B75F)) { com.smrh.zujaj.billing.Billing.tryPro(it) }
+    Divider()
 }
 
 /** What MainActivity does on Android. */
