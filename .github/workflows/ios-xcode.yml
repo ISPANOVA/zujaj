@@ -57,6 +57,7 @@ jobs:
           grep -E "error:|Undefined|passed|failed|Test Case" test.log | head -60
           mkdir -p shots && xcrun xcresulttool export attachments --path build/r.xcresult --output-path shots || true
           xcrun simctl spawn "$DEV" log show --last 25m --style compact --predicate 'process == "ZujajWidgets" OR process == "Zujaj" OR (process == "chronod" AND eventMessage CONTAINS[c] "zujaj")' > shots/log.txt 2>&1 || true
+          find ~/Library/Developer/CoreSimulator/Devices/$DEV/data/Containers/Shared/AppGroup -name "locktest_*.png" -exec cp {} shots/ \;
           cp -R ~/Library/Logs/DiagnosticReports shots/crashes 2>/dev/null || true; cp test.log shots/
           xcrun simctl shutdown "$DEV"; exit $R
       - uses: actions/upload-artifact@v4

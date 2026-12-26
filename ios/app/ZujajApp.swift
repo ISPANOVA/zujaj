@@ -61,6 +61,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
             ZujajCoreApp.shared.set(key: "ios_test", value: "1")
             if let l = env["ZUJAJ_LANG"] { ZujajCoreApp.shared.set(key: "app_lang", value: l) }
             if env["ZUJAJ_SKIP"] == "1" { for k in ["onboarded", "loc_asked", "starter_done", "merged_seen"] { ZujajCoreApp.shared.set(key: k, value: "1") } }
+            try? Data().write(to: URL(fileURLWithPath: ZujajCoreApp.shared.inbox(name: "lock_test")))
             if env["ZUJAJ_PRO"] == "1" { ZujajCoreApp.shared.tryPro() }
             if let s = env["ZUJAJ_SEED"] { ZujajCoreApp.shared.seed(ids: s.split(separator: ",").map(String.init)) }
             if let s = env["ZUJAJ_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { ZujajCoreApp.shared.open(what: s) } }

@@ -22,7 +22,7 @@ private func moments(_ kind: Int32, _ opt: Int32) async -> Timeline<LockShot> {
 struct LockProvider: TimelineProvider {
     let kind: Int32
     func placeholder(in context: Context) -> LockShot { LockShot(date: .now, i: LockInfo(title: "Zujaj", big: "12:00", sub: "", foot: "", value: 0.5, from: 0, to: 0, icon: "moon.stars.fill", rows: [], img1: nil, img2: nil, reloadAt: 0, tap: "zujaj://open/home", arabic: false)) }
-    func getSnapshot(in context: Context, completion: @escaping (LockShot) -> Void) { Task { completion(LockShot(date: .now, i: await info(kind, -1, .now))) } }
+    func getSnapshot(in context: Context, completion: @escaping (LockShot) -> Void) { Task { await lockPictures(); completion(LockShot(date: .now, i: await info(kind, -1, .now))) } }
     func getTimeline(in context: Context, completion: @escaping (Timeline<LockShot>) -> Void) { Task { completion(await moments(kind, -1)) } }
 }
 
@@ -67,9 +67,11 @@ struct ClubProvider: AppIntentTimelineProvider {
 // MARK: - The looks
 
 struct LockView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var real
     let kind: Int32
     let e: LockShot
+    var drawnAs: WidgetFamily? = nil
+    private var family: WidgetFamily { drawnAs ?? real }
     private var i: LockInfo { e.i }
     private var next: Date { Date(timeIntervalSince1970: i.to) }
     private func f(_ s: CGFloat, _ w: Font.Weight = .semibold) -> Font { .system(size: s, weight: w, design: .rounded) }
@@ -177,6 +179,21 @@ struct LockView: View {
                 Gauge(value: i.value) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
                 HStack { Text(i.sub); Spacer(minLength: 4); Text(i.foot) }.font(f(12)).opacity(0.8)
             }.lineLimit(1).minimumScaleFactor(0.6)
+        }
+    }
+}
+
+/// For the automatic test only (the app leaves a note in test runs): every kind as a picture, since a simulator without a screen paints lock-screen widgets grey.
+@MainActor private var drew = false
+@MainActor private func lockPictures() async {
+    guard !drew, let g = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.smrh.zujaj") else { return }
+    let note = g.appendingPathComponent("Zujaj/files/lock_test"); guard FileManager.default.fileExists(atPath: note.path) else { return }
+    drew = true
+    for kind in Int32(0)...8 {
+        let i = await info(kind, kind == 5 ? 24 : 0, .now)
+        for (n, f, w, h) in [("wide", WidgetFamily.accessoryRectangular, 162.0, 72.0), ("round", .accessoryCircular, 72.0, 72.0), ("line", .accessoryInline, 230.0, 26.0)] {
+            let r = ImageRenderer(content: LockView(kind: kind, e: LockShot(date: .now, i: i), drawnAs: f).frame(width: w, height: h).foregroundStyle(.white).background(Color(red: 0.2, green: 0.25, blue: 0.4)).environment(\.colorScheme, .dark)); r.scale = 3
+            if let d = r.uiImage?.pngData() { try? d.write(to: g.appendingPathComponent("Zujaj/files/locktest_\(kind)_\(n).png")) }
         }
     }
 }

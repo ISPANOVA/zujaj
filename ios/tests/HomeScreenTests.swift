@@ -97,15 +97,9 @@ final class HomeScreenTests: XCTestCase {
         sleep(4); shot("lk_widgets"); print("SHEET", poster.debugDescription.prefix(12000))
         sb.swipeUp(); sleep(2); shot("lk_widgets_up")
         if let z = find("Zujaj") {
-            z.tap(); sleep(14)
-            for k in 0..<9 {
-                sleep(5); shot("lk_kind_\(k)")
-                if k == 0 { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).tap(); sleep(2) }
-                if k == 2 || k == 3 { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.24, dy: 0.7)).tap(); sleep(2) }
-                sb.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.8)).press(forDuration: 0.05, thenDragTo: sb.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.8)))
-            }
-            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.48)).tap(); sleep(3); shot("lk_added")
-            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap(); sleep(3); shot("lk_added2")
+            z.tap(); sleep(25); shot("lk_kinds")
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).tap(); sleep(3)
+            sb.coordinate(withNormalizedOffset: CGVector(dx: 0.24, dy: 0.7)).tap(); sleep(3); shot("lk_added")
         }
     }
 }
