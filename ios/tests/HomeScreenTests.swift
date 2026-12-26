@@ -95,6 +95,8 @@ final class HomeScreenTests: XCTestCase {
         }
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.789)).tap()
         sleep(4); shot("lk_widgets"); print("SHEET", poster.debugDescription.prefix(12000))
+        // Apple's own, to compare
+        if let c = find("Batteries") { c.tap(); sleep(12); shot("lk_apple"); sb.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.48)).tap(); sleep(3) }
         sb.swipeUp(); sleep(2); shot("lk_widgets_up")
         if let z = find("Zujaj") {
             z.tap(); sleep(25); shot("lk_kinds")

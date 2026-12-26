@@ -163,8 +163,3 @@ func zujaj<I: Choice>(_ kind: String, _ i: I.Type, _ name: LocalizedStringKey, _
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     .contentMarginsDisabled()
 }
-
-@main
-struct ZujajBundle: WidgetBundle {
-    var body: some Widget { HomeBundle().body; LockBundle().body }
-}

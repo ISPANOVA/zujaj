@@ -74,6 +74,17 @@ targets:
         ALTAppGroups: [group.com.smrh.zujaj]
         NSAppleMusicUsageDescription: Lets the music widgets show what is playing in Apple Music.
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+  LockLab: # only for the simulator test, never shipped
+    type: application
+    platform: iOS
+    sources: [ lab, { path: widgets, excludes: [Bundle.swift, "*.entitlements", Info.plist] }, { path: zassets, type: folder, buildPhase: resources } ]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.smrh.zujaj.lab
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/kmp/widgetkit/build/bin/$(KOTLIN_TARGET:dir)/releaseFramework"
+        OTHER_LDFLAGS: "$(inherited) -framework ZujajDraw -lc++"
   ZujajUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -84,3 +95,5 @@ schemes:
   Zujaj:
     build: { targets: { Zujaj: all, ZujajUITests: [test] } }
     test: { targets: [ZujajUITests] }
+  LockLab:
+    build: { targets: { LockLab: all } }
