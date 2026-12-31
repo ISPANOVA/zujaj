@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import com.smrh.zujaj.remote.Announce
 import kotlinx.coroutines.delay
 
+/** A pop-up is on the screen: the other one waits for it instead of opening on top. */
+internal var announcing by mutableStateOf(false)
+
 /** Shows the control-panel pop-up once the app has settled (after onboarding and the battery guide). */
 @Composable
 fun AnnouncementHost(nav: Nav) {
@@ -37,6 +40,7 @@ fun AnnouncementHost(nav: Nav) {
         val p = Announce.load() ?: return@LaunchedEffect
         if (Announce.due(p)) { Announce.markShown(p); pop = p }
     }
+    androidx.compose.runtime.SideEffect { announcing = pop != null }
     pop?.let { p -> AnnouncementDialog(p, onAction = { pop = null; runAction(nav, p) }) { pop = null } }
 }
 

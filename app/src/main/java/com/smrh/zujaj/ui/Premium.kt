@@ -92,7 +92,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toIntSize
-import com.smrh.zujaj.data.Prefs
 import kotlinx.coroutines.delay
 
 /*
@@ -203,7 +202,7 @@ fun RollingNumber(text: String, modifier: Modifier = Modifier, style: TextStyle 
 fun RevealText(text: String, modifier: Modifier = Modifier, fontSize: TextUnit = 34.sp, fontWeight: FontWeight = FontWeight.Bold, color: Color = Z.text, delay: Int = 0, maxLines: Int = 1, lineHeight: TextUnit = TextUnit.Unspecified) {
     val still = Motion.reduced || com.smrh.zujaj.security.Guard.isTest
     val p = remember(text) { Animatable(if (still) 1f else 0f) }
-    val rtl = Prefs.isRtlUi
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     LaunchedEffect(text) { if (p.value < 1f) { if (delay > 0) kotlinx.coroutines.delay(delay.toLong()); p.animateTo(1f, tween(900, easing = Motion.enter)) } }
     Text(text, color = color, fontSize = fontSize, fontWeight = fontWeight, maxLines = maxLines, lineHeight = lineHeight, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier.graphicsLayer { compositingStrategy = if (p.value < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto; translationY = (1f - p.value) * 6.dp.toPx() }
@@ -240,10 +239,11 @@ fun <T> SlidingTabs(items: List<T>, selected: T, label: (T) -> String, modifier:
     var view by remember { mutableStateOf(0) }
     val now = spots[selected]
     val still = Motion.reduced
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val x by animateFloatAsState(now?.first ?: 0f, if (still) tween(0) else Motion.snappy(), label = "tx")
     val w by animateFloatAsState(now?.second ?: 0f, if (still) tween(0) else Motion.snappy(), label = "tw")
     // keep the chosen one in view, a little of its neighbour showing
-    LaunchedEffect(selected, now != null) { now?.let { (l, wd) -> if (view > 0) scroll.animateScrollTo((l + wd / 2 - view / 2f).toInt().coerceAtLeast(0).let { t -> if (Prefs.isRtlUi) (scroll.maxValue - t).coerceIn(0, scroll.maxValue) else t.coerceAtMost(scroll.maxValue) }, Motion.std(Motion.SLOW)) } }
+    LaunchedEffect(selected, now != null) { now?.let { (l, wd) -> if (view > 0) scroll.animateScrollTo((l + wd / 2 - view / 2f).toInt().coerceAtLeast(0).let { t -> if (rtl) (scroll.maxValue - t).coerceIn(0, scroll.maxValue) else t.coerceAtMost(scroll.maxValue) }, Motion.std(Motion.SLOW)) } }
     Box(modifier.fillMaxWidth().onGloballyPositioned { view = it.size.width }.horizontalScroll(scroll).padding(horizontal = edge)) {
         Row(Modifier.drawBehind {
             val h = 38.dp.toPx(); val y = (size.height - h) / 2
@@ -275,13 +275,12 @@ fun ZSwitch(on: Boolean, modifier: Modifier = Modifier, pressed: Boolean = false
     val p by animateFloatAsState(if (on) 1f else 0f, Motion.snappy(), label = "sw")
     val st by animateDpAsState(if (pressed) 6.dp else 0.dp, Motion.snappy(), label = "sws")
     val acc = LocalAccent.current
-    val rtl = Prefs.isRtlUi
     Box(modifier.size(50.dp, 30.dp).drawBehind {
         val r = size.height / 2
         drawRoundRect(lerp(Z.tint(0.14f).compositeOver(Z.surface), acc, p.coerceIn(0f, 1f)), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
         val pad = 3.dp.toPx(); val h = size.height - pad * 2; val w = h + st.toPx()
         val run = size.width - pad * 2 - w
-        val k = if (rtl) 1f - p else p
+        val k = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 1f - p else p
         drawRoundRect(Color.Black.copy(alpha = 0.22f), Offset(pad + run * k, pad + 1.dp.toPx()), Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
         drawRoundRect(Color.White, Offset(pad + run * k, pad), Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
     })
@@ -344,7 +343,7 @@ fun PageLine(count: Int, page: Int, part: () -> Float, modifier: Modifier = Modi
                 val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
                 drawRoundRect(off, cornerRadius = r)
                 val k = if (i == page) part().coerceIn(0f, 1f) else 0f
-                if (k > 0f) drawRoundRect(on, Offset(if (Prefs.isRtlUi) size.width * (1 - k) else 0f, 0f), Size(size.width * k, size.height), r)
+                if (k > 0f) drawRoundRect(on, Offset(if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width * (1 - k) else 0f, 0f), Size(size.width * k, size.height), r)
             })
         }
     }

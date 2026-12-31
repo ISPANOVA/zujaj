@@ -808,9 +808,7 @@ private fun AdPill(id: String, ver: Int, modifier: Modifier) {
     val need = U.needed(); val done = remember(ver) { U.watched(id) }
     val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "u").animateFloat(0.55f, 1f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
-    Box(modifier.heightIn(min = 54.dp).clip(RoundedCornerShape(50))
-        .background(Brush.linearGradient(listOf(Color(0xFF7B5CD6).copy(alpha = 0.35f), Color(0xFFE7B75F).copy(alpha = 0.22f))))
-        .border(1.dp, Z.tint(0.14f), RoundedCornerShape(50))
+    Box(modifier.pressScale(0.97f).heightIn(min = 54.dp).lit(27.dp, Z.surface2, 0.24f)
         .clickable {
             val a = ctx as? Activity ?: return@clickable
             val shown = com.smrh.zujaj.ads.Ads.showReward(a, quota = false) {

@@ -25,8 +25,8 @@ fun main(a: Array<String>) {
     ui { IosApp.start(); IosApp.nav.reset(com.smrh.zujaj.ui.Screen.Home) }
     lateinit var s: ImageComposeScene; var t = 0L
     ui { s = ImageComposeScene(786, 1704, Density(2f), Dispatchers.Main) { CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides MOwner) { IosRoot() } } }
-    fun run(ms: Int) { repeat(ms / 16) { ui { s.render(t) }; t += 16_000_000L; Thread.sleep(16) } }
-    fun shot(n: String) = ui { File(out, "$n.jpg").writeBytes(s.render(t).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 88)!!.bytes) }
+    fun run(ms: Int) { repeat(ms / 16) { ui { s.render(t).close() }; t += 16_000_000L; Thread.sleep(16) } }
+    fun shot(n: String) = ui { System.gc(); println(n + " MB " + File("/proc/self/status").readLines().first { it.startsWith("VmRSS") }.filter { it.isDigit() }.toInt() / 1024); File(out, "$n.jpg").writeBytes(s.render(t).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 88)!!.bytes) }
     fun ev(k: PointerEventType, x: Float, y: Float) = ui { s.sendPointerEvent(k, Offset(x, y), timeMillis = t / 1_000_000, type = androidx.compose.ui.input.pointer.PointerType.Touch) }
     fun tap(x: Float, y: Float) { ev(PointerEventType.Press, x, y); run(48); ev(PointerEventType.Release, x, y) }
     run(2500); shot("a0_settings")
@@ -37,6 +37,10 @@ fun main(a: Array<String>) {
     ev(PointerEventType.Press, 590f, 380f); run(1100); ev(PointerEventType.Move, 560f, 420f); run(100); ev(PointerEventType.Move, 480f, 560f); run(100); ev(PointerEventType.Move, 330f, 700f); run(120); shot("b1_dragging")
     ev(PointerEventType.Move, 200f, 800f); run(600); shot("b2_over"); ev(PointerEventType.Release, 200f, 800f); run(600); shot("b3_dropped")
     println("after: " + Prefs.getString("fav_order"))
+    // home: a kind card jumps to its own tab
+    tap(80f, 120f); run(300); ev(PointerEventType.Press, 640f, 1618f); run(48); ev(PointerEventType.Release, 640f, 1618f); run(6000); shot("c00"); tap(393f, 980f); run(1500); shot("c01"); tap(393f, 1242f); run(1500); shot("c0_home")
+    ui { s.sendPointerEvent(PointerEventType.Scroll, Offset(390f, 900f), scrollDelta = Offset(0f, 5f)) }; run(1500); shot("c1_scrolled")
+    tap(400f, a.getOrNull(1)?.toFloat() ?: 700f); run(3500); shot("c2_kind")
     kotlin.system.exitProcess(0)
 }
 private object MOwner : androidx.lifecycle.LifecycleOwner { private val r = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }; override val lifecycle: androidx.lifecycle.Lifecycle get() = r }

@@ -274,7 +274,7 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
     // one progress value drives the whole fold: 0 = open bar in the middle, 1 = round button at the left
     val f by androidx.compose.animation.core.animateFloatAsState(if (folded) 1f else 0f,
         if (Motion.reduced) androidx.compose.animation.core.tween(0) else Motion.gentle(), label = "fold")
-    val rtl = Prefs.isRtlUi
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val acc = LocalAccent.current
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
@@ -603,6 +603,11 @@ fun DiscoverTab(nav: Nav) {
                 }
             }
         }
+        // ---- showcase and the Wallpapers entry. Phones stack them; wide windows put them side by side so the
+        // first screen shows both without a tall empty band.
+        item(key = "show") {
+            if (featured.isNotEmpty()) Showcase(featured, gut, wide, still, nav)
+        }
         if (!pro && Prefs.getString("merged_seen") != "1") item(key = "merged") { MergedBanner(gut, onClose = { Prefs.setString("merged_seen", "1") }) { nav.go(Screen.Paywall) } }
         if (com.smrh.zujaj.remote.Flags.freeNow(flags)) item(key = "free") { FreeBanner(flags.freeUntil, gut) }
         if (!pro) item(key = "streak") { StreakCard(gut) }
@@ -610,11 +615,6 @@ fun DiscoverTab(nav: Nav) {
         if (flags.notice.isNotBlank() && !flags.noticeOnce) item(key = "notice") {
             Text(flags.notice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp)
                 .clip(RoundedCornerShape(16.dp)).background(Z.tint(0.06f)).padding(14.dp))
-        }
-        // ---- showcase and the Wallpapers entry. Phones stack them; wide windows put them side by side so the
-        // first screen shows both without a tall empty band.
-        item(key = "show") {
-            if (featured.isNotEmpty()) Showcase(featured, gut, wide, still, nav)
         }
         // ---- jump straight to a kind of widget
         item(key = "cats") {
@@ -701,7 +701,7 @@ fun DiscoverTab(nav: Nav) {
         }
     }
     // index of the sticky collection tabs in the list (items above it)
-    fun tabsIndex() = 1 + (if (com.smrh.zujaj.remote.Flags.freeNow(flags)) 1 else 0) + (if (starter.isNotEmpty()) 1 else 0) + (if (flags.notice.isNotBlank() && !flags.noticeOnce) 1 else 0) +
+    fun tabsIndex() = 1 + (if (pro) 0 else 1 + (if (Prefs.getString("merged_seen") != "1") 1 else 0)) + (if (com.smrh.zujaj.remote.Flags.freeNow(flags)) 1 else 0) + (if (starter.isNotEmpty()) 1 else 0) + (if (flags.notice.isNotBlank() && !flags.noticeOnce) 1 else 0) +
         1 + 1 + (if (Prefs.getString("recent").split(",").any { id -> all.any { it.id == id } }) 1 else 0) +
         (if (flags.top.any { id -> all.any { it.id == id } }) 1 else 0) + 1
     LaunchedEffect(jumpToTabs) { if (jumpToTabs) { delay(60); listState.animateScrollToItem(tabsIndex()); jumpToTabs = false } }
@@ -737,7 +737,7 @@ private fun Showcase(featured: List<WidgetStyle>, gut: androidx.compose.ui.unit.
         val st = featured[page]
         val wall = heroWalls[page % heroWalls.size]
         val img by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, wall) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { heroPics.getOrPut(wall) { WallLibrary.paint(WallLibrary.all[wall], 720, 1560).asImageBitmap() } }.getOrNull() }
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { heroPics.getOrPut(wall) { WallLibrary.paint(WallLibrary.all[wall], 540, 1170).asImageBitmap() } }.getOrNull() }
         }
         fun off() = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f) * (if (Prefs.isRtlUi) -1 else 1)
         Box(Modifier.fillMaxWidth().height(if (wide) 340.dp else 372.dp).pressScale(0.985f).clip(RoundedCornerShape(Rad.xl)).background(Z.surface2).clickable { nav.go(Screen.Editor(st.id)) }) {
@@ -1049,8 +1049,8 @@ private fun PromoHost(nav: Nav) {
     val list = flags.promo.mapNotNull { id -> Flags.visible().firstOrNull { it.id == id } }
     var seen by remember { mutableStateOf(Prefs.getString("promo_seen")) }
     var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(flags.promoId) { delay(1500); while (!Onboarding.done()) delay(500); ready = true }
-    if (!ready || list.isEmpty() || flags.promoId == 0L || seen == flags.promoId.toString()) return
+    LaunchedEffect(flags.promoId) { delay(3500); while (!Onboarding.done() || announcing) delay(500); ready = true }
+    if (!ready || announcing || list.isEmpty() || flags.promoId == 0L || seen == flags.promoId.toString()) return
     fun close() { Prefs.setString("promo_seen", flags.promoId.toString()); seen = flags.promoId.toString() }
     ZDialog(Icons.Rounded.AutoAwesome, flags.promoTitle.ifBlank { tr("New widget just landed", "ويدجت جديدة نزلت دلوقتي") },
         list.joinToString("  ·  ") { it.name(Prefs.isArabicUi) }, onDismiss = { close() }) {

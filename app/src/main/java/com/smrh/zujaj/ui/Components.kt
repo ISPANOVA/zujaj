@@ -229,7 +229,6 @@ object Backdrops {
 @Composable
 fun Segmented(items: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val ctx = LocalContext.current
-    val rtl = Prefs.isRtlUi
     val n = items.size.coerceAtLeast(1)
     val at by androidx.compose.animation.core.animateFloatAsState(selected.toFloat(), if (Motion.reduced) androidx.compose.animation.core.tween(0) else Motion.snappy(), label = "seg")
     Row(
@@ -237,7 +236,7 @@ fun Segmented(items: List<String>, selected: Int, modifier: Modifier = Modifier,
             val w = size.width / n
             val far = kotlin.math.abs(at - selected).coerceAtMost(1f)
             val pw = w * (1f + 0.10f * far * (1f - far) * 4f)
-            val left = (if (rtl) (n - 1 - at) else at) * w - (pw - w) / 2
+            val left = (if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) (n - 1 - at) else at) * w - (pw - w) / 2
             val r = androidx.compose.ui.geometry.CornerRadius((Rad.m - 4.dp).toPx())
             val o = Offset(left.coerceIn(0f, (size.width - pw).coerceAtLeast(0f)), 0f)
             drawRoundRect(Z.text, o, androidx.compose.ui.geometry.Size(pw, size.height), r)
