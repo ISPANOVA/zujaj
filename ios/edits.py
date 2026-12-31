@@ -76,7 +76,7 @@ EDITS = {
     ],
     P + "ui/MainActivity.kt": [
         cut("open class MainActivity : ComponentActivity() {", "/** Launcher icon colour"), 
-        cut('    private val names = listOf("MainActivity"', "    val colours"), cut("    private fun cn(ctx", "\n}\n\n@OptIn", "    fun current(ctx: android.content.Context) = zcompat.Host.currentIcon()\n    fun set(ctx: android.content.Context, i: Int) = zcompat.Host.icon(i)"),
+        cut('    private val names = listOf("MainActivity"', "    val colours"), cut("    private fun cn(ctx", "\n}\n\n/**", "    fun current(ctx: android.content.Context) = zcompat.Host.currentIcon()\n    fun set(ctx: android.content.Context, i: Int) = zcompat.Host.icon(i)"),
         sub(r"import (android\.appwidget|android\.os\.Bundle|androidx\.activity\.(ComponentActivity|SystemBarStyle|enableEdgeToEdge|compose\.setContent)|androidx\.core\.splash)[^\n]*\n", ""),
         rep("private fun CrashReportDialog", "fun CrashReportDialog"), rep("private fun LocationAsk", "fun LocationAsk"),
         cut("            (ctx.getSystemService(android.content.Context.CLIPBOARD", "\n", '            zcompat.Host.clipboardSet(r)'),

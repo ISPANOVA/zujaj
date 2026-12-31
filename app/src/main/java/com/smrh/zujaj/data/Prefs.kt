@@ -24,7 +24,18 @@ object Prefs {
         wp = ctx.getSharedPreferences("zujaj_widgets", Context.MODE_PRIVATE)
     }
 
-    fun bump() { _version.value = _version.value + 1 }
+    /**
+     * Changes only when a setting that shows on a widget changes. Pictures of widgets are kept until then: before, opening
+     * any widget (which notes it under "recent") threw every picture away and the page drew them all again on the way back.
+     */
+    private val _look = MutableStateFlow(0)
+    val look: StateFlow<Int> = _look
+    private val quiet = setOf("recent", "favs", "fav_order", "haptics", "accent", "theme_mode", "onboarded", "wall_name", "wall_ok", "wall_sub", "dev_id", "week_sent", "daily_wall", "daily_wall_day", "wm_sig")
+    private val quietEnds = listOf("_seen", "_done", "_asked", "_last", "_later", "_day", "_intro", "_check", "_streak", "_n")
+    private fun shows(k: String) = k !in quiet && !k.startsWith("st_") && !k.startsWith("adm_") && !k.startsWith("gal_") && !k.startsWith("rev_") &&
+        (k.startsWith("pt_") || quietEnds.none { k.endsWith(it) })
+
+    fun bump() { _look.value = _look.value + 1; _version.value = _version.value + 1 }
 
     private fun str(k: String, d: String) = sp.getString(k, d) ?: d
     private fun put(k: String, v: Any?) {
@@ -40,7 +51,7 @@ object Prefs {
                 is Set<*> -> putStringSet(k, v.map { it.toString() }.toSet())
             }
         }.apply()
-        bump()
+        if (shows(k)) bump() else _version.value = _version.value + 1
     }
 
     // ---------- UI ----------
@@ -164,7 +175,7 @@ object Prefs {
     fun widgetConfig(id: Int): WidgetConfig? = WidgetConfig.fromJson(wp.getString("w_$id", null))
     fun saveWidgetConfig(id: Int, cfg: WidgetConfig) {
         wp.edit().putString("w_$id", cfg.toJson()).apply()
-        bump()
+        _version.value = _version.value + 1
     }
     fun deleteWidgetConfig(id: Int) { wp.edit().remove("w_$id").apply() }
 

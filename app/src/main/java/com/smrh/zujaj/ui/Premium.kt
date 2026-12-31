@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -91,7 +92,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.toIntSize
 import kotlinx.coroutines.delay
 
 /*
@@ -124,8 +124,8 @@ fun GlassStage(modifier: Modifier = Modifier, page: @Composable BoxScope.() -> U
     val b = if (canBlur) Behind(rememberGraphicsLayer()).let { n -> remember { n } } else null
     Box(modifier) {
         Box(Modifier.matchParentSize().then(if (b == null) Modifier else Modifier.onGloballyPositioned { b.at = it.positionInRoot() }.drawWithContent {
-            b.layer.record { this@drawWithContent.drawContent() }
-            drawLayer(b.layer)
+            // while the page moves nothing looks through the glass (it has gone solid), so the page is drawn once, plainly
+            if (Busy.on) drawContent() else { b.layer.record { this@drawWithContent.drawContent() }; drawLayer(b.layer) }
         }), content = page)
         CompositionLocalProvider(LocalBehind provides b) { over() }
     }
@@ -142,21 +142,27 @@ fun Modifier.liquidGlass(radius: Dp, tint: Color = Color(0xFF131315), strength: 
     val frost = rememberGraphicsLayer()
     var at by remember { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current.density
+    // 1 = solid smoked glass (while scrolling: no blur at all), 0 = clear
+    val solid = animateFloatAsState(if (Busy.on) 1f else 0f, tween(if (Busy.on) 90 else 260), label = "glass")
     return this.onGloballyPositioned { at = it.positionInRoot() }.drawBehind {
         val r = minOf(radius.toPx(), size.minDimension / 2)
-        val shift = b.at - at
         val body = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), androidx.compose.ui.geometry.CornerRadius(r))) }
-        val px = 18f * density
-        frost.renderEffect = BlurEffect(px, px, TileMode.Clamp)
-        frost.record(size.toIntSize()) { translate(shift.x, shift.y) { drawLayer(b.layer) } }
         clipPath(body) {
             drawRect(Z.bg)
-            drawLayer(frost)
-            // the rim: the same page, sharp, a little larger, only in the outer ring
-            val w = 7f * density
-            val inner = Path().apply { addRoundRect(RoundRect(Rect(w, w, size.width - w, size.height - w), androidx.compose.ui.geometry.CornerRadius((r - w).coerceAtLeast(0f)))) }
-            clipPath(inner, ClipOp.Difference) { scale(1.10f, 1.45f) { translate(shift.x, shift.y) { drawLayer(b.layer) } } }
-            drawRect(tint.copy(alpha = strength))
+            val k = solid.value
+            if (k < 1f) {
+                val shift = b.at - at
+                // blurred at a quarter of the size: sixteen times less work, and nobody can tell once it is blurred
+                val q = 0.25f; val px = 18f * density * q
+                frost.renderEffect = BlurEffect(px, px, TileMode.Clamp)
+                frost.record(androidx.compose.ui.unit.IntSize((size.width * q).toInt().coerceAtLeast(1), (size.height * q).toInt().coerceAtLeast(1))) { scale(q, Offset.Zero) { translate(shift.x, shift.y) { drawLayer(b.layer) } } }
+                scale(1 / q, Offset.Zero) { drawLayer(frost) }
+                // the rim: the same page, sharp, a little larger, only in the outer ring
+                val w = 7f * density
+                val inner = Path().apply { addRoundRect(RoundRect(Rect(w, w, size.width - w, size.height - w), androidx.compose.ui.geometry.CornerRadius((r - w).coerceAtLeast(0f)))) }
+                clipPath(inner, ClipOp.Difference) { scale(1.10f, 1.45f) { translate(shift.x, shift.y) { drawLayer(b.layer) } } }
+            }
+            drawRect(tint.copy(alpha = strength + (0.97f - strength) * k))
             drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.White.copy(alpha = 0.03f))))
         }
         val line = 1.2f * density
@@ -244,7 +250,7 @@ fun <T> SlidingTabs(items: List<T>, selected: T, label: (T) -> String, modifier:
     val w by animateFloatAsState(now?.second ?: 0f, if (still) tween(0) else Motion.snappy(), label = "tw")
     // keep the chosen one in view, a little of its neighbour showing
     LaunchedEffect(selected, now != null) { now?.let { (l, wd) -> if (view > 0) scroll.animateScrollTo((l + wd / 2 - view / 2f).toInt().coerceAtLeast(0).let { t -> if (rtl) (scroll.maxValue - t).coerceIn(0, scroll.maxValue) else t.coerceAtMost(scroll.maxValue) }, Motion.std(Motion.SLOW)) } }
-    Box(modifier.fillMaxWidth().onGloballyPositioned { view = it.size.width }.horizontalScroll(scroll).padding(horizontal = edge)) {
+    Box(modifier.fillMaxWidth().onPlaced { view = it.size.width }.horizontalScroll(scroll).padding(horizontal = edge)) {
         Row(Modifier.drawBehind {
             val h = 38.dp.toPx(); val y = (size.height - h) / 2
             if (floating) items.forEach { k -> spots[k]?.let { (l, wd) -> drawRoundRect(Z.surface2, Offset(l, y), Size(wd, h), androidx.compose.ui.geometry.CornerRadius(h / 2)) } }
@@ -255,7 +261,7 @@ fun <T> SlidingTabs(items: List<T>, selected: T, label: (T) -> String, modifier:
             items.forEach { it ->
                 val on = it == selected
                 val fg by androidx.compose.animation.animateColorAsState(if (on) Z.bg else Z.text.copy(alpha = 0.66f), Motion.color(), label = "tf")
-                Box(Modifier.heightIn(min = 48.dp).onGloballyPositioned { c -> val v = c.positionInParent().x to c.size.width.toFloat(); if (spots[it] != v) spots[it] = v }
+                Box(Modifier.heightIn(min = 48.dp).onPlaced { c -> val v = c.positionInParent().x to c.size.width.toFloat(); if (spots[it] != v) spots[it] = v }
                     .clip(RoundedCornerShape(50)).selectable(on, remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, role = Role.Tab) { if (!on) Haptics.tick(ctx); onSelect(it) }
                     .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,32 +326,24 @@ fun Modifier.beam(radius: Dp, color: Color, period: Int = 6000): Modifier = comp
     }
 }
 
-/** Glass that has been polished: a slow sheen crosses it every few seconds. For the membership card only. */
-fun Modifier.sheen(period: Int = 7000): Modifier = composed {
+/** Glass that has been polished: light crosses it once, when it appears. For the membership card only. */
+fun Modifier.sheen(): Modifier = composed {
     if (Motion.reduced || com.smrh.zujaj.security.Guard.isTest) return@composed this
-    val t = rememberInfiniteTransition(label = "sheen").animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing)), label = "s")
+    val t = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(500); t.animateTo(1f, tween(1600, easing = Motion.ease)) }
     drawWithContent {
         drawContent()
-        val k = Motion.ease.transform((t.value / 0.3f).coerceAtMost(1f))
-        if (k < 1f) { val x = size.width * (-0.4f + 1.8f * k); val w = size.height * 1.1f
+        val k = t.value
+        if (k > 0f && k < 1f) { val x = size.width * (-0.4f + 1.8f * k); val w = size.height * 1.1f
             drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent), Offset(x - w, 0f), Offset(x, size.height))) }
     }
 }
 
-/** Auto-advancing pages: one thin line per page, the current one fills as its time passes. */
+/** Which page of several: one thin line each, the current one longer and lit. */
 @Composable
-fun PageLine(count: Int, page: Int, part: () -> Float, modifier: Modifier = Modifier) {
-    val on = Color.White; val off = Color.White.copy(alpha = 0.26f)
+fun PageLine(count: Int, page: Int, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(count) { i ->
-            val g by animateFloatAsState(if (i == page) 2.6f else 1f, Motion.snappy(), label = "pl")
-            Box(Modifier.weight(g).height(3.dp).drawBehind {
-                val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
-                drawRoundRect(off, cornerRadius = r)
-                val k = if (i == page) part().coerceIn(0f, 1f) else 0f
-                if (k > 0f) drawRoundRect(on, Offset(if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width * (1 - k) else 0f, 0f), Size(size.width * k, size.height), r)
-            })
-        }
+        repeat(count) { i -> Box(Modifier.weight(if (i == page) 2.6f else 1f).height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = if (i == page) 1f else 0.26f))) }
     }
 }
 

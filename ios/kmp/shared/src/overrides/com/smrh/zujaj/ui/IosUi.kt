@@ -214,7 +214,7 @@ object IosApp {
 fun IosRoot() {
     val nav = IosApp.nav
     val ver by Prefs.version.collectAsState()
-    key(ver.coerceAtMost(0), Prefs.uiLang) {
+    LangStage { key(ver.coerceAtMost(0), Prefs.uiLang) {
         ZujajTheme {
             Box(Modifier.fillMaxSize()) {
                 Root(nav)
@@ -225,7 +225,7 @@ fun IosRoot() {
                 Toasts(Modifier.align(Alignment.BottomCenter))
             }
         }
-    }
+    } }
 }
 
 @Composable

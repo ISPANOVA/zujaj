@@ -50,6 +50,7 @@ fun AnnouncementDialog(p: Announce.Popup, onAction: () -> Unit, onDismiss: () ->
         runCatching { Base64.decode(p.image, Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull()
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        DialogMotion()
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 22.dp).lit(Rad.xl, Z.surface).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             if (img != null) Image(img, null, Modifier.fillMaxWidth().aspectRatio(img.width.toFloat() / img.height.coerceAtLeast(1)).heightIn(max = 320.dp), contentScale = ContentScale.Crop)
             Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

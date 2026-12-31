@@ -374,7 +374,7 @@ fun TimeAccessCheck() {
         title = tr("Your clock widget may run late", "ويدجت الساعة عندك ممكن تتأخر"),
         plainLabel = tr("Switch to exact time (no gradient)", "حوّلها لوقت مظبوط (من غير تدرّج)"),
         onPlain = { TimeAccess.makePlain(ctx); show = false; android.widget.Toast.makeText(ctx, tr("Done — the time is now always exact", "تمام — الوقت بقى مظبوط على طول"), android.widget.Toast.LENGTH_LONG).show() },
-        onReady = { show = false; com.smrh.zujaj.widget.WidgetUpdater.updateAll(ctx) },
+        onReady = { show = false; refreshWidgets(ctx) },
         onDismiss = { },   // required: pick one of the two
     )
 }

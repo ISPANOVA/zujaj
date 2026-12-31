@@ -147,7 +147,7 @@ private val dests = listOf(
     Dest(Icons.Rounded.Collections, "Walls", "خلفيات"),
     Dest(Icons.Rounded.Favorite, "Saved", "المفضلة"),
     Dest(Icons.Rounded.Dashboard, "Mine", "ويدجتاتي"),
-    Dest(Icons.Rounded.Settings, "Settings", "الإعدادات"),
+    Dest(Icons.Rounded.Settings, "Settings", "إعدادات"),
 )
 
 /**
@@ -160,7 +160,9 @@ var homeStartTab = 0
 
 @Composable
 fun HomeScreen(nav: Nav) {
-    var tab by rememberSaveable { mutableIntStateOf(homeStartTab) }
+    LaunchedEffect(Unit) { if (nav.tab < 0) nav.tab = homeStartTab }
+    val tab = if (nav.tab < 0) homeStartTab else nav.tab
+    fun open(i: Int) { nav.tab = i }
     val pane = LocalPaneWidth.current
     val rail = WidthClass.of(pane) == WidthClass.EXPANDED
     val ver by Prefs.version.collectAsState()
@@ -181,15 +183,15 @@ fun HomeScreen(nav: Nav) {
             when (t) {
                 0 -> DiscoverTab(nav)
                 1 -> WallLibraryTab(nav)
-                2 -> FavoritesTab(nav) { tab = 0 }
-                3 -> MyWidgetsTab(nav) { tab = 0 }
+                2 -> FavoritesTab(nav) { open(0) }
+                3 -> MyWidgetsTab(nav) { open(0) }
                 else -> SettingsScreen(nav, asTab = true)
             }
         }
     }
     if (rail) {
         Row(Modifier.fillMaxSize()) {
-            key(ver, Prefs.uiLang) { NavRail(tab) { tab = it } }
+            key(ver, Prefs.uiLang) { NavRail(tab) { open(it) } }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 // the content pane is narrower than the window by the rail: grids size themselves to this
                 androidx.compose.runtime.CompositionLocalProvider(LocalPaneWidth provides (pane - 88), LocalDockSpace provides 24.dp) { content() }
@@ -212,7 +214,7 @@ fun HomeScreen(nav: Nav) {
             }
         }
         GlassStage(Modifier.fillMaxSize().nestedScroll(watch), page = { content() }) {
-            key(ver, Prefs.uiLang) { DockBar(tab, folded, Modifier.align(Alignment.BottomCenter), onUnfold = { folded = false }) { tab = it } }
+            key(ver, Prefs.uiLang) { DockBar(tab, folded, Modifier.align(Alignment.BottomCenter), onUnfold = { folded = false }) { open(it) } }
         }
     }
 }
@@ -262,7 +264,7 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
     val curTab by androidx.compose.runtime.rememberUpdatedState(tab)
     val curOnTab by androidx.compose.runtime.rememberUpdatedState(onTab)
     val n = dests.size
-    val itemW = 62.dp; val barH = 66.dp; val pad = 6.dp; val ball = 58.dp
+    val itemW = 65.dp; val barH = 68.dp; val pad = 6.dp; val ball = 58.dp
     val barW = itemW * n + pad * 2
     // finger position while scrubbing (as a fractional index); null when not touching
     var drag by remember { mutableStateOf<Float?>(null) }
@@ -287,7 +289,7 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
         Box(
             Modifier.absoluteOffset(x = x).width(w).height(h).align(androidx.compose.ui.AbsoluteAlignment.CenterLeft)
                 .shadow(22.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
-                .liquidGlass(33.dp)
+                .liquidGlass(34.dp)
                 .pointerInput(n, rtl, folded) {
                     if (folded) {
                         detectTapGestures { Haptics.tick(ctx); onUnfold() }
@@ -338,8 +340,10 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
                             role = androidx.compose.ui.semantics.Role.Tab; selected = i == tab
                             onClick { curOnTab(i); true }
                         }, contentAlignment = Alignment.Center) {
-                            Icon(d.icon, tr(d.en, d.ar), tint = lerp(Color.White.copy(alpha = 0.62f), acc, near),
-                                modifier = Modifier.size(24.dp).graphicsLayer { val k = 1f + 0.12f * near; scaleX = k; scaleY = k })
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(d.icon, null, tint = lerp(Color.White.copy(alpha = 0.72f), acc, near), modifier = Modifier.size(22.dp).graphicsLayer { val k = 1f + 0.08f * near; scaleX = k; scaleY = k })
+                                Text(tr(d.en, d.ar), color = lerp(Color.White.copy(alpha = 0.72f), Color.White, near), fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }
@@ -394,6 +398,7 @@ fun collection(key: String): List<WidgetStyle> {
         "free" -> all.filter { !Flags.isPro(it) }
         "saved" -> all.filter { Prefs.favorites.contains(it.id) }
         "all" -> all
+        "top" -> Flags.flags.value.top.mapNotNull { id -> all.firstOrNull { it.id == id } }
         "promo" -> Flags.flags.value.promo.mapNotNull { id -> all.firstOrNull { it.id == id } }
         "ramadan" -> all.filter { s -> s.id.startsWith("live_r_") || s.id.startsWith("live_e_") || s.id.contains("ramadan") || s.id.startsWith("sig_season") || s.id.startsWith("athkar") }
         else -> all.filter { it.cat.name == key }
@@ -406,6 +411,7 @@ fun collectionTitle(key: String): String = when (key) {
     "free" -> tr("Free", "مجاني")
     "saved" -> tr("Saved", "المفضلة")
     "all" -> tr("All widgets", "كل الويدجت")
+    "top" -> tr("Most added", "الأكتر إضافة")
     "promo" -> Flags.flags.value.promoTitle.ifBlank { tr("New widgets", "ويدجت جديدة") }
     "ramadan" -> tr("Ramadan & Eid", "رمضان والعيد")
     else -> runCatching { Cat.valueOf(key) }.getOrNull()?.let { if (Prefs.isArabicUi) it.ar else it.en } ?: tr("Widgets", "ويدجت")
@@ -437,7 +443,7 @@ fun perRow(shape: Shape, widthDp: Int): Int = when (shape) {
 /** A widget on a soft stage that looks like a bit of a home screen; badge in the corner, name under it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PreviewTile(st: WidgetStyle, modifier: Modifier = Modifier, showName: Boolean = true, stage: androidx.compose.ui.unit.Dp? = null, compact: Boolean = false, share: Boolean = false, held: Boolean = false, onClick: () -> Unit) {
+fun PreviewTile(st: WidgetStyle, modifier: Modifier = Modifier, showName: Boolean = true, stage: androidx.compose.ui.unit.Dp? = null, compact: Boolean = false, held: Boolean = false, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val small = st.shape == Shape.SMALL
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -457,7 +463,7 @@ fun PreviewTile(st: WidgetStyle, modifier: Modifier = Modifier, showName: Boolea
         .then(if (held) Modifier else Modifier.combinedClickable(interactionSource = src, indication = null, onClick = onClick,
             onLongClick = { Haptics.click(ctx); menu = true }))) {
         Box(
-            Modifier.fillMaxWidth().then(if (stage != null) Modifier.height(stage) else Modifier).then(if (share) Modifier.sharedWidget(st.id) else Modifier).clip(RoundedCornerShape(26.dp))
+            Modifier.fillMaxWidth().then(if (stage != null) Modifier.height(stage) else Modifier).clip(RoundedCornerShape(26.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF1B1B1E), Color(0xFF111113)))),
             contentAlignment = Alignment.Center,
         ) {
@@ -577,6 +583,16 @@ fun DiscoverTab(nav: Nav) {
     val wide = WidthClass.of(screenDp) != WidthClass.COMPACT
     val gut = Sp.gutter(screenDp)
 
+    // closing a message doesn't bring the next one straight away
+    var hush by rememberSaveable { mutableStateOf(false) }
+    val card = when {
+        hush -> ""
+        com.smrh.zujaj.remote.Flags.freeNow(flags) -> "free"
+        starter.isNotEmpty() -> "starter"
+        !pro && Prefs.getString("merged_seen") != "1" -> "merged"
+        !pro -> "streak"
+        else -> ""
+    }
     LazyColumn(Modifier.fillMaxSize().testTag("discover_list"), state = listState, contentPadding = PaddingValues(bottom = LocalDockSpace.current + 10.dp)) {
         // ---- header: greeting + wordmark on a still light wash (no looping motion on the home page —
         // it cost battery and pulled the eye away from the widgets), then a real search entry
@@ -608,14 +624,6 @@ fun DiscoverTab(nav: Nav) {
         item(key = "show") {
             if (featured.isNotEmpty()) Showcase(featured, gut, wide, still, nav)
         }
-        if (!pro && Prefs.getString("merged_seen") != "1") item(key = "merged") { MergedBanner(gut, onClose = { Prefs.setString("merged_seen", "1") }) { nav.go(Screen.Paywall) } }
-        if (com.smrh.zujaj.remote.Flags.freeNow(flags)) item(key = "free") { FreeBanner(flags.freeUntil, gut) }
-        if (!pro) item(key = "streak") { StreakCard(gut) }
-        if (starter.isNotEmpty()) item(key = "starter") { StarterCard(starter, gut, nav) { starterOff = true } }
-        if (flags.notice.isNotBlank() && !flags.noticeOnce) item(key = "notice") {
-            Text(flags.notice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp)).background(Z.tint(0.06f)).padding(14.dp))
-        }
         // ---- jump straight to a kind of widget
         item(key = "cats") {
             val faces = remember(flags) { cats.mapNotNull { c -> all.filter { it.cat == c }.let { l -> l.firstOrNull { it.shape == Shape.SMALL && it.popular } ?: l.firstOrNull { it.shape == Shape.SMALL } ?: l.firstOrNull { it.shape == Shape.LARGE } ?: l.firstOrNull() }?.let { c to it } } }
@@ -626,6 +634,17 @@ fun DiscoverTab(nav: Nav) {
                 }
             }
         }
+        if (flags.notice.isNotBlank() && !flags.noticeOnce) item(key = "notice") {
+            Text(flags.notice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp)
+                .clip(RoundedCornerShape(16.dp)).background(Z.tint(0.06f)).padding(14.dp))
+        }
+        // ---- at most ONE message on the page, the most useful one; closing it wipes it away
+        when (card) {
+            "free" -> item(key = "card") { FreeBanner(flags.freeUntil, gut) }
+            "starter" -> item(key = "card") { Erasable({ Prefs.setString("starter_done", "1"); hush = true; starterOff = true }) { erase -> StarterCard(starter, gut, nav, erase) } }
+            "merged" -> item(key = "card") { Erasable({ Prefs.setString("merged_seen", "1"); hush = true }) { erase -> MergedBanner(gut, erase) { nav.go(Screen.Paywall) } } }
+            "streak" -> item(key = "card") { StreakCard(gut) }
+        }
         // ---- pick up where you left off
         val recent = Prefs.getString("recent").split(",").filter { it.isNotBlank() }.mapNotNull { id -> all.firstOrNull { it.id == id } }
         if (recent.isNotEmpty()) item(key = "recent") {
@@ -633,18 +652,6 @@ fun DiscoverTab(nav: Nav) {
                 Head(tr("Recently opened", "فتحتها قريب"), gut)
                 LazyRow(contentPadding = PaddingValues(horizontal = gut), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recent, key = { "rec_" + it.id }) { st ->
-                        PreviewTile(st, Modifier.width(if (st.shape == Shape.SMALL) 144.dp else 236.dp), stage = 136.dp, compact = true) { nav.go(Screen.Editor(st.id)) }
-                    }
-                }
-            }
-        }
-        // ---- most added (published by the admin from the stats)
-        val top = flags.top.mapNotNull { id -> all.firstOrNull { it.id == id } }
-        if (top.isNotEmpty()) item(key = "top") {
-            Column {
-                Head(tr("Most added", "الأكتر إضافة"), gut)
-                LazyRow(contentPadding = PaddingValues(horizontal = gut), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(top, key = { "top_" + it.id }) { st ->
                         PreviewTile(st, Modifier.width(if (st.shape == Shape.SMALL) 144.dp else 236.dp), stage = 136.dp, compact = true) { nav.go(Screen.Editor(st.id)) }
                     }
                 }
@@ -668,7 +675,9 @@ fun DiscoverTab(nav: Nav) {
         }
         // ---- collection tabs (stay on top while scrolling)
         stickyHeader(key = "tabs") {
-            SlidingTabs(listOf("popular", "new", "free") + cats.map { it.name }, chip, { collectionTitle(it) }, Modifier.padding(vertical = 4.dp), edge = gut, floating = true) { chip = it }
+            SlidingTabs(listOf("popular", "new", "free") + (if (flags.top.isEmpty()) emptyList() else listOf("top")) + cats.map { it.name }, chip, { collectionTitle(it) },
+                // a solid shelf: what scrolls under it disappears instead of showing through
+                Modifier.background(Brush.verticalGradient(0f to Z.bg, 0.86f to Z.bg, 1f to Color.Transparent)).padding(top = 6.dp, bottom = 12.dp), edge = gut) { chip = it }
         }
         if (list.isEmpty()) item(key = "empty_$chip") { EmptyNote() }
         // ---- the chosen collection, grouped by size; rows slide in one after another
@@ -690,7 +699,7 @@ fun DiscoverTab(nav: Nav) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 7.dp)
                         .graphicsLayer { alpha = shown.value; translationY = (1f - shown.value) * 18.dp.toPx() },
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { st -> PreviewTile(st, Modifier.weight(1f), compact = shape != Shape.SMALL, share = true) { nav.go(Screen.Editor(st.id)) } }
+                        row.forEach { st -> PreviewTile(st, Modifier.weight(1f), compact = shape != Shape.SMALL) { nav.go(Screen.Editor(st.id)) } }
                         repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -701,9 +710,8 @@ fun DiscoverTab(nav: Nav) {
         }
     }
     // index of the sticky collection tabs in the list (items above it)
-    fun tabsIndex() = 1 + (if (pro) 0 else 1 + (if (Prefs.getString("merged_seen") != "1") 1 else 0)) + (if (com.smrh.zujaj.remote.Flags.freeNow(flags)) 1 else 0) + (if (starter.isNotEmpty()) 1 else 0) + (if (flags.notice.isNotBlank() && !flags.noticeOnce) 1 else 0) +
-        1 + 1 + (if (Prefs.getString("recent").split(",").any { id -> all.any { it.id == id } }) 1 else 0) +
-        (if (flags.top.any { id -> all.any { it.id == id } }) 1 else 0) + 1
+    fun tabsIndex() = 3 + (if (flags.notice.isNotBlank() && !flags.noticeOnce) 1 else 0) + (if (card.isNotEmpty()) 1 else 0) +
+        (if (Prefs.getString("recent").split(",").any { id -> all.any { it.id == id } }) 1 else 0) + 1
     LaunchedEffect(jumpToTabs) { if (jumpToTabs) { delay(60); listState.animateScrollToItem(tabsIndex()); jumpToTabs = false } }
     // a NEW collection starts from its top (tabs stay pinned). Only on an actual change of collection —
     // coming back from a widget re-runs this screen and must leave the scroll exactly where it was.
@@ -725,11 +733,11 @@ fun DiscoverTab(nav: Nav) {
 @Composable
 private fun Showcase(featured: List<WidgetStyle>, gut: androidx.compose.ui.unit.Dp, wide: Boolean, still: Boolean, nav: Nav) {
     val pager = rememberPagerState { featured.size }
-    val fill = remember { androidx.compose.animation.core.Animatable(0f) }
     val calm = still || com.smrh.zujaj.security.Guard.isTest
-    if (!calm) LaunchedEffect(pager.settledPage) {
-        fill.snapTo(0f)
-        fill.animateTo(1f, androidx.compose.animation.core.tween(6500, easing = androidx.compose.animation.core.LinearEasing))
+    val active = LocalActive.current
+    if (!calm && active) LaunchedEffect(pager.settledPage) {
+        delay(6500)
+        while (Busy.on) delay(400)
         // the finger wins: a page being dragged is never pulled away
         if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % featured.size, animationSpec = Motion.arrive(1100))
     }
@@ -756,7 +764,7 @@ private fun Showcase(featured: List<WidgetStyle>, gut: androidx.compose.ui.unit.
                     if (Flags.isPro(st)) ProBadge() else Text(tr("Free", "مجاني"), color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(14.dp))
-                PageLine(featured.size, page, { if (calm) 1f else if (pager.settledPage == page) fill.value else 0f })
+                PageLine(featured.size, page)
             }
         }
     }
@@ -1021,7 +1029,7 @@ private fun StarterCard(list: List<WidgetStyle>, gut: androidx.compose.ui.unit.D
                 Text(tr("Start here", "ابدأ من هنا"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Z.text)
                 Text(tr("A clock, prayer times and the date — the three most people start with", "ساعة ومواقيت الصلاة والتاريخ — التلاتة اللي أغلب الناس بتبدأ بيهم"), fontSize = 13.sp, color = Z.sub)
             }
-            IconButton(onClick = { Prefs.setString("starter_done", "1"); onClose() }) { Icon(Icons.Rounded.Close, tr("Hide", "إخفاء"), tint = Z.sub) }
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("Hide", "إخفاء"), tint = Z.sub) }
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1075,8 +1083,7 @@ private fun PromoHost(nav: Nav) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, onSubscribe: () -> Unit) {
-    var gone by remember { mutableStateOf(false) }
-    androidx.compose.animation.AnimatedVisibility(!gone, exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+    run {
         Box(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp).lit(Rad.l, Z.surface, 0.26f)) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1088,7 +1095,7 @@ private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, 
                         Text(tr("One subscription for everything", "اشتراك واحد لكل حاجة"), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
                         Text(tr("Pro now includes the wallpapers too", "برو بقى فيه الخلفيات كمان"), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                     }
-                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { gone = true; onClose() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, tr("Close", "اقفل"), tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                     }
                 }

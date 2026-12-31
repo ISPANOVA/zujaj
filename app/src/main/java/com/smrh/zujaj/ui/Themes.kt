@@ -94,7 +94,7 @@ object WidgetThemes {
             if (skip(cfg)) return@forEach
             Prefs.saveWidgetConfig(id, t.apply(cfg)); n++
         }
-        WidgetUpdater.updateAll(ctx)
+        refreshWidgets(ctx)
         return n
     }
 }

@@ -41,6 +41,15 @@ fun main(a: Array<String>) {
     tap(80f, 120f); run(300); ev(PointerEventType.Press, 640f, 1618f); run(48); ev(PointerEventType.Release, 640f, 1618f); run(6000); shot("c00"); tap(393f, 980f); run(1500); shot("c01"); tap(393f, 1242f); run(1500); shot("c0_home")
     ui { s.sendPointerEvent(PointerEventType.Scroll, Offset(390f, 900f), scrollDelta = Offset(0f, 5f)) }; run(1500); shot("c1_scrolled")
     tap(400f, a.getOrNull(1)?.toFloat() ?: 700f); run(3500); shot("c2_kind")
+    // × wipes a card away
+    Prefs.setString("merged_seen", ""); ui { IosApp.nav.reset(com.smrh.zujaj.ui.Screen.Home) }; com.smrh.zujaj.ui.homeStartTab = 0; ui { IosApp.nav.tab = 0 }; run(2500)
+    ui { s.sendPointerEvent(PointerEventType.Scroll, Offset(390f, 900f), scrollDelta = Offset(0f, 5f)) }; run(1200); shot("d0")
+    val y = a.getOrNull(2)?.toFloat() ?: 1200f
+    tap(110f, y); run(150); shot("d1"); run(140); shot("d2"); run(700); shot("d3")
+    // the language changes where you are
+    ui { IosApp.nav.tab = 4 }; run(900); IosApp.nav.clock = { System.nanoTime() / 1000 }; ui { IosApp.nav.go(com.smrh.zujaj.ui.Screen.SettingsGroup("look")) }; run(1200); shot("e0")
+    com.smrh.zujaj.ui.LangSwitch.to("en"); run(110); shot("e1"); run(330); shot("e2"); run(1200); shot("e3")
+    ui { IosApp.nav.back() }; run(1000); shot("e4"); println("tab " + IosApp.nav.tab)
     kotlin.system.exitProcess(0)
 }
 private object MOwner : androidx.lifecycle.LifecycleOwner { private val r = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }; override val lifecycle: androidx.lifecycle.Lifecycle get() = r }

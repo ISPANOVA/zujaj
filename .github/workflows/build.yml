@@ -91,14 +91,14 @@ jobs:
       - name: Prepare release files
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/release/*.apk "release/Zujaj-1.0.1-build${{ github.run_number }}.apk"
-          if [ -n "$ZUJAJ_KEYSTORE_FILE" ]; then cp app/build/outputs/bundle/release/*.aab "release/Zujaj-1.0.1-build${{ github.run_number }}-GooglePlay.aab"; fi
+          cp app/build/outputs/apk/release/*.apk "release/Zujaj-1.1.0-build${{ github.run_number }}.apk"
+          if [ -n "$ZUJAJ_KEYSTORE_FILE" ]; then cp app/build/outputs/bundle/release/*.aab "release/Zujaj-1.1.0-build${{ github.run_number }}-GooglePlay.aab"; fi
 
       - name: Create GitHub Release (APK for testing)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Zujaj 1.0.0 · build ${{ github.run_number }}
+          name: Zujaj 1.1.0 · build ${{ github.run_number }}
           prerelease: true
           make_latest: true
           body: |

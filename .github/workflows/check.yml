@@ -1,0 +1,25 @@
+name: check
+# Opens the real Android screens without a phone, before anything is built for people.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  # the real Android screens, opened and drawn without a phone
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          chmod +x gradlew; mkdir -p app/build/previews
+          set +e; bad=0; for n in 1 2 3 4 5 6 7 8; do ./gradlew --no-daemon -q :app:testDebugUnitTest --tests com.smrh.zujaj.NavTest > warm.log 2>&1 && break; grep -rqs 'response code: 429\|status code 429' warm.log app/build/test-results || break; echo 'Maven is busy, waiting'; sleep 90; done
+          for t in NavTest BackScrollTest WidgetTapTest UiShotsTest; do
+            if timeout 15m ./gradlew --no-daemon -q :app:testDebugUnitTest --tests "com.smrh.zujaj.$t" > test-$t.log 2>&1; then echo "$t ok"; else echo "$t FAILED $?"; bad=1; grep -v "^w:" test-$t.log | head -60; fi
+            cp test-$t.log app/build/previews/; find app/build/test-results -name "TEST-*$t.xml" -exec cp {} app/build/previews/ \; 2>/dev/null
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: check, path: app/build/previews }

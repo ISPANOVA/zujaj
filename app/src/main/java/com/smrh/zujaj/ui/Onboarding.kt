@@ -186,7 +186,7 @@ private fun LookPage() {
         // language first: everything on screen switches as soon as one is tapped
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             com.smrh.zujaj.data.I18n.all.forEach { l ->
-                ZChip(l.native, Prefs.uiLang == l.code) { Prefs.appLanguage = l.code; com.smrh.zujaj.widget.WidgetUpdater.updateAll(ctx) }
+                ZChip(l.native, Prefs.uiLang == l.code) { LangSwitch.to(l.code) }
             }
         }
         Spacer(Modifier.height(20.dp))

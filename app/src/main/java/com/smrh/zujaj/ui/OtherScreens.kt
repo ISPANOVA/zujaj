@@ -195,15 +195,17 @@ fun MyWidgetsTab(nav: Nav, onDiscover: () -> Unit = {}) {
 }
 
 // =============================================================================== SETTINGS
+private class SettingsDoor(val key: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String)
+
 private suspend fun locate(ctx: Context): Boolean = withContext(Dispatchers.IO) {
     if (!com.smrh.zujaj.data.LocationRepo.detect(ctx)) return@withContext false
     Scheduler.refreshWeatherIfNeeded(ctx, force = true)
-    WidgetUpdater.updateAll(ctx)
+    refreshWidgets(ctx)
     true
 }
 
 @Composable
-fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
+fun SettingsScreen(nav: Nav, asTab: Boolean = false, group: String = "") {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var showCity by remember { mutableStateOf(false) }
@@ -241,9 +243,7 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
     val purple = Color(0xFF8B7CFF); val teal = Color(0xFF13B5A8); val gold = Color(0xFFE0A93B); val blue = Color(0xFF4D8DFF)
     val green = Color(0xFF34C77B); val rose = Color(0xFFFF5C8A); val orange = Color(0xFFFF8A4C); val grey = Color(0xFF7A7A86)
     // Settings is a reference page people scan, so: compact title, a quiet membership strip, then groups.
-    // From 840dp the groups flow into two columns instead of one long strip with empty margins.
     val pane = LocalPaneWidth.current
-    val twoCols = pane >= 840
     val gut = Sp.gutter(pane)
     val proStrip: @Composable () -> Unit = {
         val isPro = Prefs.isPro
@@ -263,37 +263,32 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
             else Icon(Icons.Rounded.WorkspacePremium, null, tint = ink, modifier = Modifier.size(30.dp))
         }
     }
-    val index = remember { SettingsIndex() }
-    var q by rememberSaveable { mutableStateOf("") }
-    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsIndex provides index) {
+    // the first page is five plain doors, each saying what is behind it; the switches are one tap inside
+    val doors = listOf(
+        SettingsDoor("look", Icons.Rounded.Palette, tr("Look & language", "الشكل واللغة"), tr("Language, colours, app icon", "اللغة والألوان وأيقونة التطبيق")),
+        SettingsDoor("prayer", Icons.Rounded.Explore, tr("Prayer & location", "الصلاة والموقع"), Prefs.cityName.ifBlank { tr("City, prayer times, fasting reminders", "المدينة والمواقيت وتذكير الصيام") }),
+        SettingsDoor("widgets", Icons.Rounded.Widgets, tr("Widgets", "الويدجت"), tr("Themes, updating, music", "الثيمات والتحديث والميديا")),
+        SettingsDoor("plan", Icons.Rounded.WorkspacePremium, tr("Subscription & codes", "الاشتراك والأكواد"), codeStatus() ?: tr("Redeem a code, restore, manage", "كود، استعادة، إدارة الاشتراك")),
+        SettingsDoor("help", Icons.Rounded.HelpOutline, tr("Help & about", "المساعدة وعن التطبيق"), tr("How to add widgets, share, privacy", "طريقة الإضافة والمشاركة والخصوصية")),
+    )
+    run {
     Column(Modifier.fillMaxSize()) {
-        if (!asTab) TopBar("", { nav.back() })
+        if (!asTab) TopBar(doors.firstOrNull { it.key == group }?.title.orEmpty(), { nav.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = (gut - Sp.l).coerceAtLeast(0.dp))) {
-            RevealText(tr("Settings", "الإعدادات"), modifier = Modifier.padding(start = Sp.l + 4.dp, end = Sp.l, top = if (asTab) Sp.xl else 0.dp, bottom = Sp.l), lineHeight = 48.sp)
-            // search: type a word, tap a result, the page scrolls to its group
-            Box(Modifier.padding(start = Sp.l, end = Sp.l, bottom = Sp.m)) { ZField(q, { q = it }, tr("Search settings", "ابحث في الإعدادات"), Icons.Rounded.Search) }
-            if (q.isNotBlank()) {
-                val hits = index.labels.flatMap { (sec, ls) -> ls.filter { it.contains(q.trim(), ignoreCase = true) || sec.contains(q.trim(), true) }.map { it to sec } }.take(8)
+            if (group.isEmpty()) {
+                RevealText(tr("Settings", "الإعدادات"), modifier = Modifier.padding(start = Sp.l + 4.dp, end = Sp.l, top = if (asTab) Sp.xl else 0.dp, bottom = Sp.l), lineHeight = 48.sp)
+                proStrip()
+                Spacer(Modifier.height(Sp.l))
                 Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l).lit(Rad.l)) {
-                    if (hits.isEmpty()) Text(tr("Nothing found", "مفيش نتايج"), color = Z.sub, modifier = Modifier.padding(16.dp))
-                    hits.forEachIndexed { i, (label, sec) ->
+                    doors.forEachIndexed { i, d ->
                         if (i > 0) Divider()
-                        Row(Modifier.fillMaxWidth().clickable { q = ""; scope.launch { index.requesters[sec]?.bringIntoView() } }.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, color = Z.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Text(sec, color = Z.sub, fontSize = 13.sp)
-                        }
+                        RowBase(d.title, sub = d.sub, onClick = { Haptics.tick(ctx); nav.go(Screen.SettingsGroup(d.key)) }, icon = d.icon) { Chevron() }
                     }
                 }
-                Spacer(Modifier.height(Sp.m))
             }
-            proStrip()
-            // Five plain groups, the everyday options first. Rarely-touched switches live one tap deeper
-            // ("More prayer options", "Keep widgets up to date") instead of filling the page.
-            val left: @Composable ColumnScope.() -> Unit = {
-            Section(tr("General", "عام")) {
+            if (group == "look") Section("") {
                 ChoiceRow(tr("Language", "اللغة"), Prefs.appLanguage, listOf("system" to tr("System", "النظام")) + com.smrh.zujaj.data.I18n.all.map { it.code to it.native }, Icons.Rounded.Language, blue) {
-                    Prefs.appLanguage = it; WidgetUpdater.updateAll(ctx)
+                    LangSwitch.to(it)
                 }
                 Divider()
                 ChoiceRow(tr("Appearance", "المظهر"), Z.mode(), listOf(1 to tr("Dark", "غامق"), 3 to tr("Pure black (AMOLED)", "أسود خالص (AMOLED)")), Icons.Rounded.DarkMode, purple) {
@@ -327,17 +322,11 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     }
                 }
                 Divider()
-                SwitchRow(tr("Season dress", "زينة المواسم تلقائي"), Prefs.getString("auto_season", "1") == "1",
-                    sub = tr("Ramadan, Eid, the Mawlid and Fridays add a small touch to every widget", "رمضان والعيد والمولد والجمعة بيضيفوا لمسة صغيرة لكل الويدجت"),
-                    icon = Icons.Rounded.AutoAwesome, iconColor = orange) {
-                    Prefs.setString("auto_season", if (it) "1" else "0"); WidgetUpdater.updateAll(ctx)
-                }
-                Divider()
                 SwitchRow(tr("Vibrate on touch", "اهتزاز خفيف مع اللمس"), Prefs.getString("haptics", "1") == "1", icon = Icons.Rounded.Vibration, iconColor = orange) {
                     Prefs.setString("haptics", if (it) "1" else "0")
                 }
             }
-            Section(tr("Prayer & location", "الصلاة والموقع")) {
+            if (group == "prayer") Section("") {
                 RowBase(tr("Location", "الموقع"), sub = Prefs.cityName.ifBlank { if (Prefs.hasLocation) "%.2f, %.2f".format(Prefs.lat, Prefs.lng) else tr("Not set — using Cairo", "مش متحدد — القاهرة") },
                     onClick = { showLoc = true }, icon = Icons.Rounded.MyLocation, iconColor = teal) { Chevron() }
                 Divider()
@@ -352,7 +341,7 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     "NORTH_AMERICA" to tr("ISNA", "أمريكا الشمالية"),
                     "MOON_SIGHTING_COMMITTEE" to tr("Moonsighting", "لجنة رؤية الهلال"),
                     "SINGAPORE" to tr("Singapore", "سنغافورة"),
-                ), Icons.Rounded.Explore, green) { Prefs.prayerMethod = it; WidgetUpdater.updateAll(ctx); Scheduler.scheduleAlarms(ctx) }
+                ), Icons.Rounded.Explore, green) { Prefs.prayerMethod = it; refreshWidgets(ctx); Scheduler.scheduleAlarms(ctx) }
                 Divider()
                 RowBase(tr("More prayer options", "خيارات صلاة أكتر"), sub = tr("Hanafi Asr, Hijri date adjustment", "العصر حنفي، تعديل التاريخ الهجري"),
                     onClick = { showPrayerMore = !showPrayerMore }, icon = Icons.Rounded.Tune, iconColor = grey) {
@@ -363,13 +352,13 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     exit = androidx.compose.animation.shrinkVertically(Motion.std()) + androidx.compose.animation.fadeOut(Motion.std(Motion.FAST))) {
                     Column(Modifier.background(Z.tint(0.025f))) {
                         Divider()
-                        SwitchRow(tr("Hanafi Asr", "العصر حنفي"), Prefs.hanafi, sub = tr("Later Asr time (Hanafi school)", "وقت عصر متأخر (المذهب الحنفي)"), icon = Icons.Rounded.WbTwilight, iconColor = orange) { Prefs.hanafi = it; WidgetUpdater.updateAll(ctx) }
+                        SwitchRow(tr("Hanafi Asr", "العصر حنفي"), Prefs.hanafi, sub = tr("Later Asr time (Hanafi school)", "وقت عصر متأخر (المذهب الحنفي)"), icon = Icons.Rounded.WbTwilight, iconColor = orange) { Prefs.hanafi = it; refreshWidgets(ctx) }
                         Divider()
-                        StepperRow(tr("Hijri date ± days", "تعديل الهجري ± يوم"), Prefs.hijriOffset, -2..2, 1, icon = Icons.Rounded.DarkMode, iconColor = purple) { Prefs.hijriOffset = it; WidgetUpdater.updateAll(ctx) }
+                        StepperRow(tr("Hijri date ± days", "تعديل الهجري ± يوم"), Prefs.hijriOffset, -2..2, 1, icon = Icons.Rounded.DarkMode, iconColor = purple) { Prefs.hijriOffset = it; refreshWidgets(ctx) }
                     }
                 }
             }
-            Section(tr("Fasting reminders", "تذكير الصيام")) {
+            if (group == "prayer") Section(tr("Fasting reminders", "تذكير الصيام")) {
                 // sent the evening before; Android 13+ asks for notification permission the first time one is switched on
                 com.smrh.zujaj.data.Reminders.Kind.values().forEachIndexed { i, k ->
                     if (i > 0) Divider()
@@ -381,7 +370,13 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     }
                 }
             }
-            Section(tr("Widgets", "الويدجت")) {
+            if (group == "widgets") Section("") {
+                SwitchRow(tr("Season dress", "زينة المواسم تلقائي"), Prefs.getString("auto_season", "1") == "1",
+                    sub = tr("Ramadan, Eid, the Mawlid and Fridays add a small touch to every widget", "رمضان والعيد والمولد والجمعة بيضيفوا لمسة صغيرة لكل الويدجت"),
+                    icon = Icons.Rounded.AutoAwesome, iconColor = orange) {
+                    Prefs.setString("auto_season", if (it) "1" else "0"); refreshWidgets(ctx)
+                }
+                Divider()
                 RowBase(tr("Widget themes", "ثيمات الويدجت"), sub = tr("One look for all your widgets", "شكل واحد لكل الويدجت"), onClick = { showThemes = true }, icon = Icons.Rounded.AutoAwesome, iconColor = purple) { Chevron() }
                 Divider()
                 val exact = com.smrh.zujaj.widget.Scheduler.exactAllowed(ctx).also { touch(ver) }
@@ -397,20 +392,14 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                 RowBase(tr("Music access", "الوصول للميديا"), sub = if (media) tr("Enabled ✓", "مفعّل ✓") else tr("Needed for media widgets", "مطلوب لويدجت الميديا"),
                     onClick = { nav.go(Screen.MediaAccess) }, icon = Icons.Rounded.MusicNote, iconColor = rose) { Chevron() }
                 Divider()
-                ChoiceRow(tr("Temperature", "درجة الحرارة"), Prefs.fahrenheit, listOf(false to "°C", true to "°F"), Icons.Rounded.Thermostat, orange) { Prefs.fahrenheit = it; WidgetUpdater.updateAll(ctx) }
+                ChoiceRow(tr("Temperature", "درجة الحرارة"), Prefs.fahrenheit, listOf(false to "°C", true to "°F"), Icons.Rounded.Thermostat, orange) { Prefs.fahrenheit = it; refreshWidgets(ctx) }
                 Divider()
                 RowBase(tr("Refresh all widgets", "تحديث كل الويدجت"), onClick = {
                     scope.launch(Dispatchers.IO) { Scheduler.refreshWeatherIfNeeded(ctx, true); WidgetUpdater.updateAll(ctx) }
                     Toast.makeText(ctx, tr("Refreshing…", "بيتحدّث…"), Toast.LENGTH_SHORT).show()
                 }, icon = Icons.Rounded.Refresh, iconColor = teal) {}
             }
-            }
-            val right: @Composable ColumnScope.() -> Unit = {
-            Section(tr("Help & purchases", "المساعدة والمشتريات")) {
-                RowBase(tr("How to add widgets", "طريقة إضافة الويدجت"), onClick = { nav.go(Screen.Tutorial) }, icon = Icons.Rounded.HelpOutline, iconColor = blue) { Chevron() }
-                Divider()
-                RowBase(tr("Open a shared design", "افتح تصميم اتبعتلك"), onClick = { showImport = true }, icon = Icons.Rounded.Link, iconColor = blue) { Chevron() }
-                Divider()
+            if (group == "plan") Section("") {
                 RowBase(tr("Redeem code", "استخدام كود"), sub = codeStatus(), onClick = { showRedeem = true }, icon = Icons.Rounded.Redeem, iconColor = gold) { Chevron() }
                 Divider()
                 RowBase(tr("Restore purchases", "استعادة المشتريات"), onClick = { Billing.restore(); Toast.makeText(ctx, tr("Checking…", "بنتأكد…"), Toast.LENGTH_SHORT).show() },
@@ -420,7 +409,11 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions?package=${ctx.packageName}"))) }
                 }, icon = Icons.Rounded.CreditCard, iconColor = blue) { Chevron() }
             }
-            Section(tr("About", "عن التطبيق")) {
+            if (group == "help") Section("") {
+                RowBase(tr("How to add widgets", "طريقة إضافة الويدجت"), onClick = { nav.go(Screen.Tutorial) }, icon = Icons.Rounded.HelpOutline, iconColor = blue) { Chevron() }
+                Divider()
+                RowBase(tr("Open a shared design", "افتح تصميم اتبعتلك"), onClick = { showImport = true }, icon = Icons.Rounded.Link, iconColor = blue) { Chevron() }
+                Divider()
                 RowBase(tr("Rate Zujaj", "قيّم التطبيق"), onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ctx.packageName}"))) }
                 }, icon = Icons.Rounded.Star, iconColor = gold) { Chevron() }
@@ -431,18 +424,13 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
                 RowBase(tr("Privacy & credits", "الخصوصية والحقوق"), onClick = { nav.go(Screen.About) }, icon = Icons.Rounded.Shield, iconColor = grey) { Chevron() }
             }
             // version line, quietly at the end (7 taps → control panel, as before)
-            Text(tr("Zujaj ", "زجاج ") + BuildConfig.VERSION_NAME + " · by SMRH", color = Z.sub.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = TextAlign.Center,
+            if (group.isEmpty()) Text(tr("Zujaj ", "زجاج ") + BuildConfig.VERSION_NAME + " · by SMRH", color = Z.sub.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = Sp.l).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {
                     taps++
                     if (taps >= 7) { taps = 0; showGate = true }
                 }.padding(vertical = 10.dp))
             // one clearly separated ad, after the settings people actually came for
-            com.smrh.zujaj.ads.AdBanner(1, Modifier.padding(top = Sp.s))
-            }
-            if (twoCols) Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), content = left)
-                Column(Modifier.weight(1f), content = right)
-            } else { left(); right() }
+            if (group.isEmpty()) com.smrh.zujaj.ads.AdBanner(1, Modifier.padding(top = Sp.s))
             Spacer(Modifier.height(LocalDockSpace.current + 10.dp))
         }
     }
@@ -985,6 +973,7 @@ fun RedeemDialog(onDismiss: () -> Unit) {
     // close by itself a moment after the celebration
     LaunchedEffect(success) { if (success != null) { kotlinx.coroutines.delay(2800); onDismiss() } }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        DialogMotion()
         Box(
             Modifier.lit(Rad.xl, Z.surface, 0.26f).background(Brush.verticalGradient(listOf(Z.pro.copy(alpha = 0.12f), Color.Transparent), 0f, 500f)),
         ) {
@@ -1014,7 +1003,7 @@ fun RedeemDialog(onDismiss: () -> Unit) {
                                 is com.smrh.zujaj.remote.RedeemResult.Ok -> {
                                     val d = if (r.until == Long.MAX_VALUE) tr("Forever", "للأبد")
                                         else tr("Until ", "لحد ") + java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(r.until))
-                                    WidgetUpdater.updateAll(ctx)
+                                    refreshWidgets(ctx)
                                     grants = r.grants
                                     success = d
                                 }

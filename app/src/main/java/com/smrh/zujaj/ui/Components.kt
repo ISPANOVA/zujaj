@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -96,6 +97,7 @@ import com.smrh.zujaj.model.WidgetConfig
 import com.smrh.zujaj.render.Renderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // ------------------------------------------------------------------ backdrop
@@ -109,19 +111,16 @@ fun AppBackdrop(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
-/** A gallery at night: one soft lamp above, drifting so slowly it is felt rather than seen. */
+/** A gallery at night: one soft lamp above. It stands still, so an open page costs the phone nothing. */
 @Composable
 private fun Drift(accent: Color) {
-    val still = Motion.reduced || com.smrh.zujaj.security.Guard.isTest
-    val t = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "lamp").animateFloat(
-        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24_000, easing = androidx.compose.animation.core.CubicBezierEasing(0.45f, 0f, 0.55f, 1f)), androidx.compose.animation.core.RepeatMode.Reverse), label = "l")
     val warm = androidx.compose.ui.graphics.lerp(Color(0xFFFFF1DC), accent, 0.45f)
-    Canvas(Modifier.fillMaxSize()) {
-        val k = t?.value ?: 0.3f
+    androidx.compose.foundation.layout.Spacer(Modifier.fillMaxSize().drawWithCache {
         val r = minOf(size.width, 900f * density) * 1.15f
-        val c = Offset(size.width * (0.25f + 0.5f * k), -r * 0.55f)
-        drawCircle(Brush.radialGradient(listOf(warm.copy(alpha = 0.17f), warm.copy(alpha = 0.05f), Color.Transparent), center = c, radius = r), radius = r, center = c)
-    }
+        val c = Offset(size.width * 0.4f, -r * 0.55f)
+        val b = Brush.radialGradient(listOf(warm.copy(alpha = 0.13f), warm.copy(alpha = 0.04f), Color.Transparent), center = c, radius = r)
+        onDrawBehind { drawCircle(b, radius = r, center = c) }
+    })
 }
 
 /**
@@ -137,12 +136,13 @@ private val starField: List<Star> = java.util.Random(11).let { rnd ->
 @Composable
 private fun Stars(accent: Color) {
     val still = Motion.reduced || com.smrh.zujaj.security.Guard.isTest
-    val t = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "stars").animateFloat(
-        0f, 100f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(100_000, easing = androidx.compose.animation.core.LinearEasing)), label = "st")
+    // they fade so slowly that eight pictures a second look the same as a hundred and twenty; none while scrolling
+    val t = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    if (!still) LaunchedEffect(Unit) { while (true) { delay(125); if (!Busy.on) t.floatValue += 0.125f } }
     val light = Z.light
     val white = if (light) Color(0xFF3B3560) else Color.White
-    Canvas(Modifier.fillMaxSize()) {
-        val time = t?.value ?: 0f
+    Canvas(Modifier.fillMaxSize().graphicsLayer { }) {
+        val time = t.floatValue
         val dp = density
         for (s in starField) {
             // a slow sine, sharpened so each star spends most of its time dim and briefly glints
@@ -277,7 +277,7 @@ fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     val index = LocalSettingsIndex.current
     val req = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     if (index != null) index.requesters[title] = req
-    Text(title, modifier = Modifier.then(if (index != null) Modifier.bringIntoViewRequester(req) else Modifier)
+    if (title.isEmpty()) Spacer(Modifier.height(Sp.s)) else Text(title, modifier = Modifier.then(if (index != null) Modifier.bringIntoViewRequester(req) else Modifier)
         .padding(start = Sp.l + 4.dp, end = Sp.l + 4.dp, top = Sp.xl, bottom = Sp.s + 2.dp), color = Z.sub, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     androidx.compose.runtime.CompositionLocalProvider(LocalSectionTitle provides title) {
         Column(
@@ -342,7 +342,9 @@ fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon:
         }
     }
     // a proper sheet instead of a cramped pop-up menu: big rows, the current one ticked
-    if (open) @OptIn(ExperimentalMaterial3Api::class) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Z.surface, dragHandle = {
+    @OptIn(ExperimentalMaterial3Api::class) val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    if (open) @OptIn(ExperimentalMaterial3Api::class) ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Z.surface, dragHandle = {
         Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(36.dp, 4.dp).clip(CircleShape).background(Z.tint(0.2f)))
     }) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
@@ -351,7 +353,7 @@ fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon:
                 val on = v == value
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (on) Z.tint(0.07f) else Color.Transparent)
-                    .selectable(on, role = Role.RadioButton) { Haptics.tick(ctx); onChange(v); open = false }.padding(horizontal = 14.dp, vertical = 15.dp),
+                    .selectable(on, role = Role.RadioButton) { Haptics.tick(ctx); scope.launch { runCatching { sheet.hide() }; open = false; onChange(v) } }.padding(horizontal = 14.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(l, color = if (on) Z.text else Z.text.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
@@ -466,7 +468,7 @@ object PreviewCache {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
-    private fun key(cfg: WidgetConfig, density: Float, stamp: Long) = "${cfg.hashCode()}|$density|$stamp|${Prefs.version.value}|${com.smrh.zujaj.render.LiveFx.mode.get() ?: 0}"
+    private fun key(cfg: WidgetConfig, density: Float, stamp: Long) = "${cfg.hashCode()}|$density|$stamp|${Prefs.look.value}|${com.smrh.zujaj.render.LiveFx.mode.get() ?: 0}"
     /** Already-rendered bitmap, so a screen coming back (Back) shows its widgets on the very first frame. */
     fun peek(cfg: WidgetConfig, density: Float, stamp: Long): Bitmap? = cache.get(key(cfg, density, stamp))
     fun get(ctx: android.content.Context, cfg: WidgetConfig, density: Float, stamp: Long): Bitmap {
@@ -490,9 +492,9 @@ object PreviewCache {
     private val frameCache = object : LruCache<String, List<Bitmap>>(40 * 1024 * 1024) {
         override fun sizeOf(key: String, value: List<Bitmap>) = value.sumOf { it.byteCount }.coerceAtLeast(1)
     }
-    fun peekFrames(cfg: WidgetConfig, density: Float): List<Bitmap>? = frameCache.get("${cfg.hashCode()}|$density|${Prefs.version.value}")
+    fun peekFrames(cfg: WidgetConfig, density: Float): List<Bitmap>? = frameCache.get("${cfg.hashCode()}|$density|${Prefs.look.value}")
     fun frames(ctx: android.content.Context, cfg: WidgetConfig, density: Float): List<Bitmap> {
-        val key = "${cfg.hashCode()}|$density|${Prefs.version.value}"
+        val key = "${cfg.hashCode()}|$density|${Prefs.look.value}"
         frameCache.get(key)?.let { return it }
         val st = Catalog.byId(cfg.styleId)!!
         val n = com.smrh.zujaj.render.LiveFx.FRAMES
@@ -522,22 +524,23 @@ fun rememberTicker(periodMs: Long): Long {
 fun WidgetPreview(cfg: WidgetConfig, modifier: Modifier = Modifier, density: Float = 2.2f, live: Boolean = false) {
     val ctx = LocalContext.current
     val st = Catalog.byId(cfg.styleId) ?: return
-    val ver by Prefs.version.collectAsState()
+    val ver by Prefs.look.collectAsState()
+    val active = LocalActive.current
     val tick = rememberTicker(if (live && cfg.seconds) 1000L else 30_000L)
     // live widgets animate here too: the still part, then the moving frames on top (still in tests / reduced motion)
     val moving = st.fx != null && cfg.motion && !Motion.reduced && !com.smrh.zujaj.security.Guard.isTest
     val mode = if (moving) com.smrh.zujaj.render.LiveFx.BASE else com.smrh.zujaj.render.LiveFx.ALL
     val bmp by produceState(remember { com.smrh.zujaj.render.LiveFx.with(mode, 0f) { PreviewCache.peek(cfg, density, tick) }?.asImageBitmap() }, cfg, tick, ver, density, moving) {
-        value = withContext(Dispatchers.Default) { runCatching { com.smrh.zujaj.render.LiveFx.with(mode, 0f) { PreviewCache.get(ctx, cfg, density, tick) }.asImageBitmap() }.getOrNull() }
+        value = withContext(previewWork) { runCatching { com.smrh.zujaj.render.LiveFx.with(mode, 0f) { PreviewCache.get(ctx, cfg, density, tick) }.asImageBitmap().also { it.prepareToDraw() } }.getOrNull() } ?: value
     }
     val fd = (density * 0.6f).coerceAtMost(1.6f)
     val frames by produceState(if (moving) PreviewCache.peekFrames(cfg, fd)?.map { it.asImageBitmap() } else null, cfg, ver, fd, moving) {
-        value = if (!moving) null else withContext(Dispatchers.Default) { runCatching { PreviewCache.frames(ctx, cfg, fd).map { it.asImageBitmap() } }.getOrNull() }
+        value = if (!moving) null else withContext(previewWork) { runCatching { PreviewCache.frames(ctx, cfg, fd).map { it.asImageBitmap().also { b -> b.prepareToDraw() } } }.getOrNull() }
     }
     var idx by remember { mutableIntStateOf(0) }
-    if (moving) LaunchedEffect(cfg.liveSpeed) {
+    if (moving && active) LaunchedEffect(cfg.liveSpeed) {
         val step = com.smrh.zujaj.render.LiveFx.interval(cfg.liveSpeed).toLong()
-        while (true) { delay(step); idx = (idx + 1) % com.smrh.zujaj.render.LiveFx.FRAMES }
+        while (true) { delay(step); if (!Busy.on) idx = (idx + 1) % com.smrh.zujaj.render.LiveFx.FRAMES }
     }
     Box(modifier.aspectRatio(st.shape.dw / st.shape.dh)) {
         bmp?.let { Image(it, null, Modifier.fillMaxSize()) }
@@ -572,6 +575,7 @@ fun touch(v: Any?) {}
 @Composable
 fun ZDialog(icon: ImageVector, title: String, sub: String? = null, iconColor: Color = LocalAccent.current, scroll: Boolean = false, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        DialogMotion()
         var shown by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shown = true }
         val k by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, Motion.arrive(420), label = "dlg")

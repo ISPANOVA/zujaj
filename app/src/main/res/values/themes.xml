@@ -17,4 +17,6 @@
     <color name="ic_bg_light">#FFF4F1EA</color>
     <color name="ic_bg_mint">#FF0E6F5C</color>
     <color name="ic_bg_rose">#FF8E2A50</color>
+    <!-- the app draws a dialog's arrival itself; the system plays its exit -->
+    <style name="ZDialogMotion"><item name="android:windowExitAnimation">@anim/dialog_out</item></style>
 </resources>

@@ -474,6 +474,7 @@ private fun WallSheet(src: WallSrc, nav: Nav, onClose: () -> Unit) {
     }
     val preview = remember(big) { big?.asImageBitmap() }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        DialogMotion()
         Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(Rad.xl)).background(Z.surface).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // preview it as a real screen: lock screen (big clock) or home screen (app icons and a dock)

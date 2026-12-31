@@ -235,12 +235,13 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
     }
 
     // does this design show a live time big enough to take a custom font?
-    val hasTime = remember(style.id) {
-        runCatching {
+    val hasTime by produceState(false, style.id) {
+        value = withContext(previewWork) { runCatching {
             com.smrh.zujaj.render.Renderer.render(ctx, style.defaultConfig().copy(font = ""), style.shape.dw, style.shape.dh, preview = false, density = 1f)
                 .lives.any { it is com.smrh.zujaj.render.LiveClock && it.sizePx >= 18f } || Feat.HUB in style.feats
-        }.getOrDefault(false)
+        }.getOrDefault(false) }
     }
+    val arrived = rememberArrived()
     val applyBar: @Composable () -> Unit = {
         // ---------------------------------------------------------------- apply
         val unlockVer by com.smrh.zujaj.ads.AdUnlock.changes.collectAsState()
@@ -329,7 +330,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                 fun PreviewPane() {
             // ---------------------------------------------------------------- preview
             Box(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).sharedWidget(style.id).inset(Rad.xl)
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).inset(Rad.xl)
                     .background(if (stage == 99 && wallBrush != null) wallBrush else Backdrops.brush(stage))
                     .padding(top = 26.dp, bottom = 46.dp, start = when (style.shape) { Shape.SMALL -> 84.dp; Shape.TALL -> 110.dp; else -> 22.dp }, end = when (style.shape) { Shape.SMALL -> 84.dp; Shape.TALL -> 110.dp; else -> 22.dp }),
                 contentAlignment = Alignment.Center,
@@ -369,7 +370,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
             val ti = tab.coerceIn(0, keys.lastIndex)
             Segmented(labels, ti, Modifier.padding(horizontal = 16.dp).offset(y = (-22).dp)) { Haptics.tick(ctx); tab = it }
             // ---------------------------------------------------------------- controls
-            androidx.compose.animation.AnimatedContent(ti, Modifier.weight(1f).fillMaxWidth(), label = "tabs", transitionSpec = {
+            if (!arrived) Spacer(Modifier.weight(1f)) else androidx.compose.animation.AnimatedContent(ti, Modifier.weight(1f).fillMaxWidth().rise(0), label = "tabs", transitionSpec = {
                 val dir = (if (targetState > initialState) 1 else -1) * (if (ar) -1 else 1)
                 (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(260, 50, Motion.ease)) { (it / 14) * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, 70)))
                     .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(80)))
@@ -380,18 +381,20 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                 if (Feat.PHOTOS in f) Section(tr("Photos", "الصور")) {
                     // the photos themselves, big enough to see what you picked
                     if (cfg.photos.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        cfg.photos.forEachIndexed { i, path ->
+                        cfg.photos.forEachIndexed { i, path -> androidx.compose.runtime.key(path) {
+                            var gone by remember { mutableStateOf(false) }
+                            if (gone) LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); cfg = cfg.copy(photos = cfg.photos.filter { it != path }) }
                             val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
                                 value = withContext(kotlinx.coroutines.Dispatchers.IO) { com.smrh.zujaj.render.AppIcons.loadFile(path, 240)?.asImageBitmap() }
                             }
-                            Box(Modifier.size(76.dp).clip(RoundedCornerShape(Rad.s)).background(Z.tint(0.06f))) {
+                            androidx.compose.animation.AnimatedVisibility(!gone, exit = androidx.compose.animation.fadeOut(Motion.leave(200)) + androidx.compose.animation.scaleOut(Motion.leave(220), 0.8f) + androidx.compose.animation.shrinkHorizontally(Motion.std(280))) { Box(Modifier.size(76.dp).clip(RoundedCornerShape(Rad.s)).background(Z.tint(0.06f))) {
                                 thumb?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
                                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(CircleShape).background(Color(0xB0000000))
-                                    .clickable { cfg = cfg.copy(photos = cfg.photos.filterIndexed { j, _ -> j != i }) }, contentAlignment = Alignment.Center) {
+                                    .clickable { gone = true }, contentAlignment = Alignment.Center) {
                                     Icon(Icons.Rounded.Close, tr("Remove", "شيل"), tint = Color.White, modifier = Modifier.size(14.dp))
                                 }
-                            }
-                        }
+                            } }
+                        } }
                     }
                     RowBase(if (cfg.photos.isEmpty()) tr("Add photos", "ضيف صور") else tr("Add more", "ضيف كمان"),
                         sub = if (cfg.photos.size > 1) tr("${cfg.photos.size} photos · a new one every day", "${cfg.photos.size} صور · صورة جديدة كل يوم") else tr("Up to ${style.maxItems}", "لحد ${style.maxItems} صورة"),

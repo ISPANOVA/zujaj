@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -65,6 +70,8 @@ sealed class Screen {
     data object Search : Screen()
     data object Paywall : Screen()
     data object Settings : Screen()
+    /** One group of settings: look, prayer, widgets, plan, help. */
+    data class SettingsGroup(val key: String) : Screen()
     data object Admin : Screen()
     data object Tutorial : Screen()
     data object MediaAccess : Screen()
@@ -90,6 +97,8 @@ class Nav(start: Screen) {
     /** Direction of the last move, for the page transition. */
     var forward = true
         private set
+    /** The tab the home screen is on. Kept here so changing the language, or folding the phone, never moves you. -1 = not chosen yet. */
+    var tab by androidx.compose.runtime.mutableIntStateOf(-1)
     /** Called when an entry leaves the stack for good, so its saved state can be dropped. */
     var onPop: (Long) -> Unit = {}
     private var lastPush = Long.MIN_VALUE / 2
@@ -105,9 +114,10 @@ class Nav(start: Screen) {
     }
 
     /** The whole history as text, so it survives the system killing the app in the background. */
-    fun save(): ArrayList<String> = ArrayList(entries.map { "${it.id}\u0001${enc(it.screen)}" })
+    fun save(): ArrayList<String> = ArrayList(entries.map { "${it.id}\u0001${enc(it.screen)}" } + "tab\u0001$tab")
     fun restore(list: List<String>?) {
-        val back = list?.mapNotNull { line ->
+        list?.firstOrNull { it.startsWith("tab\u0001") }?.substringAfter('\u0001')?.toIntOrNull()?.let { tab = it }
+        val back = list?.filterNot { it.startsWith("tab\u0001") }?.mapNotNull { line ->
             val (id, rest) = line.split('\u0001', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
             dec(rest)?.let { Entry(it, id.toLongOrNull() ?: return@mapNotNull null) }
         }.orEmpty()
@@ -119,6 +129,7 @@ class Nav(start: Screen) {
         is Screen.Pick -> listOf("P", s.shape.name, s.widgetId).joinToString("\u0002")
         is Screen.Category -> "C\u0002" + s.key
         is Screen.SetDetail -> "S\u0002" + s.id
+        is Screen.SettingsGroup -> "G\u0002" + s.key
         // fixed names (class names are renamed in release builds, so they can't be stored)
         Screen.Search -> "Search"; Screen.Paywall -> "Paywall"; Screen.Settings -> "Settings"; Screen.Admin -> "Admin"
         Screen.Tutorial -> "Tutorial"; Screen.MediaAccess -> "MediaAccess"; Screen.About -> "About"; Screen.Wallpapers -> "Wallpapers"; Screen.Gallery -> "Gallery"; Screen.Sets -> "Sets"
@@ -131,6 +142,7 @@ class Nav(start: Screen) {
             "P" -> Screen.Pick(Shape.valueOf(p[1]), p[2].toInt())
             "C" -> Screen.Category(p[1])
             "S" -> Screen.SetDetail(p[1])
+            "G" -> Screen.SettingsGroup(p[1])
             "Home" -> Screen.Home; "Search" -> Screen.Search; "Paywall" -> Screen.Paywall; "Settings" -> Screen.Settings
             "Admin" -> Screen.Admin; "Tutorial" -> Screen.Tutorial; "MediaAccess" -> Screen.MediaAccess
             "About" -> Screen.About; "Wallpapers" -> Screen.Wallpapers; "Gallery" -> Screen.Gallery; "Sets" -> Screen.Sets
@@ -139,7 +151,7 @@ class Nav(start: Screen) {
     }.getOrNull()
     fun back(): Boolean = if (entries.size > 1) { forward = false; onPop(entries.removeAt(entries.lastIndex).id); true } else false
     /** Start over at [s] (tests, deep links). */
-    fun reset(s: Screen) { entries.forEach { onPop(it.id) }; entries.clear(); entries.add(Entry(s, next++)) }
+    fun reset(s: Screen) { entries.forEach { onPop(it.id) }; tab = -1; entries.clear(); entries.add(Entry(s, next++)) }
     fun replace(s: Screen) { val old = entries.last(); onPop(old.id); entries[entries.lastIndex] = Entry(s, next++) }
 }
 
@@ -203,7 +215,7 @@ open class MainActivity : ComponentActivity() {
         }
         setContent {
             val ver by Prefs.version.collectAsState()
-            key(ver.coerceAtMost(0), Prefs.uiLang) {
+            LangStage { key(ver.coerceAtMost(0), Prefs.uiLang) {
                 ZujajTheme {
                     val light = Z.light
                     LaunchedEffect(light) { bars() }
@@ -213,7 +225,7 @@ open class MainActivity : ComponentActivity() {
                     if (configureId == AppWidgetManager.INVALID_APPWIDGET_ID) { AppGates(nav); LocationAsk() }
                     if (configureId == AppWidgetManager.INVALID_APPWIDGET_ID) OnboardingScreen()
                 }
-            }
+            } }
         }
     }
 
@@ -237,7 +249,7 @@ open class MainActivity : ComponentActivity() {
         // 7 days in a row → every Pro widget free for a day
         if (com.smrh.zujaj.data.StreakGift.visit()) {
             android.widget.Toast.makeText(this, tr("🔥 7 days in a row! Every Pro widget is yours for 24 hours", "🔥 ٧ أيام ورا بعض! كل ويدجت البرو مفتوحة ليك ٢٤ ساعة"), android.widget.Toast.LENGTH_LONG).show()
-            com.smrh.zujaj.widget.WidgetUpdater.updateAll(this)
+            refreshWidgets(this)
         }
         // the rating sheet, a few seconds in, never over the "added" sheet or another dialog
         window.decorView.postDelayed({
@@ -310,84 +322,82 @@ object AppIcon {
     }
 }
 
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+/**
+ * The pages. Home stays built underneath while another page is open, so coming back is instant and it is exactly as you
+ * left it; it neither draws nor animates while it is covered.
+ */
 @Composable
 fun Root(nav: Nav) {
     BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    Busy.Watch()
     AppBackdrop {
-        val rtl = Prefs.isRtlUi
         // every screen keeps its remembered state (tab, chips, filters, scroll position) while it is in the
         // back stack, so Back returns to exactly where you were
         val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         val density = androidx.compose.ui.platform.LocalDensity.current.density
         nav.onPop = { holder.removeState(it) }
-        androidx.compose.animation.SharedTransitionLayout {
-        val shared = this
-        AnimatedContent(nav.topEntry, transitionSpec = {
-            // new pages slide in from the reading edge; going back slides them away again
-            val dir = (if (nav.forward) 1 else -1) * (if (rtl) -1 else 1)
-            // one easing for every page move; a short, shallow slide so it reads as direction, not as a show
-            // Material "shared axis": the old page leaves quickly with a short nudge, the new one arrives a beat
-            // later from 30dp away. Short distances + opacity only → GPU-cheap and smooth even while the new
-            // page is still drawing its widget previews.
-            val d = (30 * density).toInt() * dir
-            if (Motion.reduced) fadeIn(androidx.compose.animation.core.tween(100)).togetherWith(fadeOut(androidx.compose.animation.core.tween(60)))
-            else (slideInHorizontally(androidx.compose.animation.core.tween(300, 60, Motion.ease)) { d } + fadeIn(androidx.compose.animation.core.tween(210, 90, androidx.compose.animation.core.LinearOutSlowInEasing)))
-                .togetherWith(slideOutHorizontally(androidx.compose.animation.core.tween(300, easing = Motion.ease)) { -d } + fadeOut(androidx.compose.animation.core.tween(90, easing = androidx.compose.animation.core.FastOutLinearInEasing)))
-                .using(androidx.compose.animation.SizeTransform(clip = false))
-        }, label = "nav", contentKey = { it.id }) { entry -> val s = entry.screen
-            val navScope = this
-            androidx.compose.runtime.CompositionLocalProvider(LocalSharedScope provides shared, LocalNavScope provides navScope) {
-            holder.SaveableStateProvider(entry.id) {
-            // full window width: each screen adapts its own layout to the space (grids, split panes, reading width)
-            // forms & reading pages keep a comfortable line length on big screens; catalogue/editor/wallpapers use the full width
-            // only long-form text pages keep a reading measure; everything else lays itself out for the window
-            // (Settings & Paywall split into panes on wide screens, the admin form gets two columns)
-            val reading = s is Screen.Tutorial || s is Screen.MediaAccess || s is Screen.About
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().imePadding().displayCutoutPadding()
-                .then(if (reading) Modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)
-                    // the control panel is a dense form: a wide-but-bounded column keeps label and field together
-                    else if (s is Screen.Admin) Modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 960.dp) else Modifier)) {
-              androidx.compose.runtime.CompositionLocalProvider(LocalPaneWidth provides maxWidth.value.toInt()) {
-                when (s) {
-                    Screen.Home -> HomeScreen(nav)
-                    is Screen.Editor -> EditorScreen(nav, s)
-                    is Screen.Pick -> PickScreen(nav, s)
-                    is Screen.Category -> CategoryScreen(nav, s)
-                    Screen.Search -> SearchScreen(nav)
-                    Screen.Paywall -> PaywallScreen(nav)
-                    Screen.Settings -> SettingsScreen(nav)
-                    Screen.Admin -> AdminScreen(nav)
-                    Screen.Tutorial -> TutorialScreen(nav)
-                    Screen.MediaAccess -> MediaAccessScreen(nav)
-                    Screen.About -> AboutScreen(nav)
-                    Screen.Wallpapers -> WallpaperScreen(nav)
-                    is Screen.SetDetail -> SetDetailScreen(nav, s.id)
-                    Screen.Sets -> SetsScreen(nav)
-                    Screen.Gallery -> GalleryScreen(nav)
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val base = nav.entries.first().takeIf { it.screen is Screen.Home }
+        val covered = base != null && nav.entries.size > 1
+        Box(Modifier.fillMaxSize().nestedScroll(Busy.scroll)) {
+            if (base != null) key(base.id) {
+                val away by androidx.compose.animation.core.animateFloatAsState(if (covered) 1f else 0f,
+                    if (Motion.reduced) androidx.compose.animation.core.tween(90) else androidx.compose.animation.core.tween(if (covered) 260 else 320, easing = Motion.ease), label = "away")
+                Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics { } else Modifier)
+                    .graphicsLayer { alpha = (1f - away * 1.7f).coerceIn(0f, 1f); translationX = (if (rtl) 1 else -1) * 26f * density * away }
+                    .drawWithContent { if (away < 0.6f) drawContent() }) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalActive provides !covered) { holder.SaveableStateProvider(base.id) { Page(nav, base.screen) } }
                 }
-              }
             }
+            AnimatedContent(if (covered || base == null) nav.topEntry else null, transitionSpec = {
+                // the new page arrives from the reading edge, a short way; going back it leaves the same way. Only movement
+                // and transparency, so the phone's graphics chip does it alone while the page is still being built.
+                val dir = (if (nav.forward) 1 else -1) * (if (rtl) -1 else 1)
+                val d = (34 * density).toInt() * dir
+                if (Motion.reduced) fadeIn(androidx.compose.animation.core.tween(100)).togetherWith(fadeOut(androidx.compose.animation.core.tween(60)))
+                else (slideInHorizontally(androidx.compose.animation.core.tween(320, 40, Motion.enter)) { d } + fadeIn(androidx.compose.animation.core.tween(200, 60)))
+                    .togetherWith(slideOutHorizontally(androidx.compose.animation.core.tween(240, easing = Motion.ease)) { -d } + fadeOut(androidx.compose.animation.core.tween(110)))
+                    .using(androidx.compose.animation.SizeTransform(clip = false))
+            }, label = "nav", contentKey = { it?.id }) { entry ->
+                // touches on an open page never reach the one under it
+                if (entry != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
+                    holder.SaveableStateProvider(entry.id) { Page(nav, entry.screen) }
+                }
             }
-            }
-        }
         }
         WidgetAddedHost(nav)
     }
 }
 
-/** The page transition scopes, so a widget card can grow into the editor (shared element). */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-val LocalSharedScope = androidx.compose.runtime.compositionLocalOf<androidx.compose.animation.SharedTransitionScope?> { null }
-val LocalNavScope = androidx.compose.runtime.compositionLocalOf<androidx.compose.animation.AnimatedVisibilityScope?> { null }
-
-/** The widget card and the editor's preview share this key, so opening a widget morphs the card into the editor. */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+/** One page, laid out for the window: only long text keeps a reading measure, everything else uses the width. */
 @Composable
-fun Modifier.sharedWidget(styleId: String): Modifier {
-    val sts = LocalSharedScope.current ?: return this
-    val avs = LocalNavScope.current ?: return this
-    return with(sts) { this@sharedWidget.sharedBounds(rememberSharedContentState("w_$styleId"), avs, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds) }
+private fun Page(nav: Nav, s: Screen) {
+    val reading = s is Screen.Tutorial || s is Screen.MediaAccess || s is Screen.About || s is Screen.SettingsGroup || s is Screen.Settings
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().imePadding().displayCutoutPadding()
+        .then(if (reading) Modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)
+            // the control panel is a dense form: a wide-but-bounded column keeps label and field together
+            else if (s is Screen.Admin) Modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 960.dp) else Modifier)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalPaneWidth provides maxWidth.value.toInt()) {
+            when (s) {
+                Screen.Home -> HomeScreen(nav)
+                is Screen.Editor -> EditorScreen(nav, s)
+                is Screen.Pick -> PickScreen(nav, s)
+                is Screen.Category -> CategoryScreen(nav, s)
+                Screen.Search -> SearchScreen(nav)
+                Screen.Paywall -> PaywallScreen(nav)
+                Screen.Settings -> SettingsScreen(nav)
+                is Screen.SettingsGroup -> SettingsScreen(nav, group = s.key)
+                Screen.Admin -> AdminScreen(nav)
+                Screen.Tutorial -> TutorialScreen(nav)
+                Screen.MediaAccess -> MediaAccessScreen(nav)
+                Screen.About -> AboutScreen(nav)
+                Screen.Wallpapers -> WallpaperScreen(nav)
+                is Screen.SetDetail -> SetDetailScreen(nav, s.id)
+                Screen.Sets -> SetsScreen(nav)
+                Screen.Gallery -> GalleryScreen(nav)
+            }
+        }
+    }
 }
 
 /** After a crash: say so plainly and let the user send the details (they decide; nothing is sent automatically). */
