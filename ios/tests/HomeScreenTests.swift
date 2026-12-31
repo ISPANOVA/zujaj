@@ -84,7 +84,7 @@ final class HomeScreenTests: XCTestCase {
         app.launch(); sleep(8)
         for _ in 0..<9 { app.swipeUp(); usleep(700_000) }
         sleep(2); shot("ap_bottom"); print("PANEL", app.debugDescription.suffix(5000))
-        let v = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1.0.1'")).firstMatch
+        let v = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'by SMRH'")).firstMatch
         if v.exists { let c = v.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)); for _ in 0..<7 { c.tap() } }
         sleep(3); shot("ap_gate")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.488)).tap(); sleep(3); app.typeText("not the password\n"); sleep(2); shot("ap_wrong")
