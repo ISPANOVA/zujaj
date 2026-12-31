@@ -47,8 +47,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,16 +103,24 @@ import kotlinx.coroutines.withContext
 fun AppBackdrop(content: @Composable BoxScope.() -> Unit) {
     val accent = LocalAccent.current
     Box(Modifier.fillMaxSize().background(Z.bg)) {
-        if (!Z.black) Canvas(Modifier.fillMaxSize()) {
-            fun glow(c: Color, a: Float, x: Float, y: Float, r: Float) =
-                drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), Color.Transparent), center = Offset(x, y), radius = r), radius = r, center = Offset(x, y))
-            val k = if (Z.light) 0.45f else 1f
-            val r = minOf(size.width, 900f * density)
-            glow(Color(0xFF6C5CE7), 0.22f * k, size.width * 0.12f, -r * 0.18f, r * 1.05f)
-            glow(accent, 0.07f * k, size.width * 0.92f, size.height * 1.04f, r * 0.9f)
-        }
+        if (!Z.black) Drift(accent)
         Stars(accent)
         content()
+    }
+}
+
+/** A gallery at night: one soft lamp above, drifting so slowly it is felt rather than seen. */
+@Composable
+private fun Drift(accent: Color) {
+    val still = Motion.reduced || com.smrh.zujaj.security.Guard.isTest
+    val t = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "lamp").animateFloat(
+        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24_000, easing = androidx.compose.animation.core.CubicBezierEasing(0.45f, 0f, 0.55f, 1f)), androidx.compose.animation.core.RepeatMode.Reverse), label = "l")
+    val warm = androidx.compose.ui.graphics.lerp(Color(0xFFFFF1DC), accent, 0.45f)
+    Canvas(Modifier.fillMaxSize()) {
+        val k = t?.value ?: 0.3f
+        val r = minOf(size.width, 900f * density) * 1.15f
+        val c = Offset(size.width * (0.25f + 0.5f * k), -r * 0.55f)
+        drawCircle(Brush.radialGradient(listOf(warm.copy(alpha = 0.17f), warm.copy(alpha = 0.05f), Color.Transparent), center = c, radius = r), radius = r, center = c)
     }
 }
 
@@ -125,7 +131,7 @@ fun AppBackdrop(content: @Composable BoxScope.() -> Unit) {
  */
 private class Star(val x: Float, val y: Float, val r: Float, val phase: Float, val speed: Float, val base: Float, val tint: Boolean)
 private val starField: List<Star> = java.util.Random(11).let { rnd ->
-    List(46) { Star(rnd.nextFloat(), rnd.nextFloat(), 0.6f + rnd.nextFloat() * 1.3f, rnd.nextFloat(), 0.05f + rnd.nextFloat() * 0.12f, 0.25f + rnd.nextFloat() * 0.5f, rnd.nextInt(4) == 0) }
+    List(30) { Star(rnd.nextFloat(), rnd.nextFloat(), 0.6f + rnd.nextFloat() * 1.3f, rnd.nextFloat(), 0.05f + rnd.nextFloat() * 0.12f, 0.25f + rnd.nextFloat() * 0.5f, rnd.nextInt(4) == 0) }
 }
 
 @Composable
@@ -142,7 +148,7 @@ private fun Stars(accent: Color) {
             // a slow sine, sharpened so each star spends most of its time dim and briefly glints
             val w = ((kotlin.math.sin((time * s.speed + s.phase) * 2f * Math.PI.toFloat()) + 1f) / 2f)
             val glint = w * w * w
-            val a = (s.base * (0.35f + 0.65f * glint)) * (if (light) 0.45f else 0.8f)
+            val a = (s.base * (0.35f + 0.65f * glint)) * (if (light) 0.45f else 0.5f)
             val c = if (s.tint) accent else white
             val cx = s.x * size.width; val cy = s.y * size.height
             drawCircle(c.copy(alpha = a), radius = s.r * dp, center = Offset(cx, cy))
@@ -153,25 +159,22 @@ private fun Stars(accent: Color) {
 }
 
 @Composable
-fun Glass(modifier: Modifier = Modifier, radius: Dp = 22.dp, alpha: Float = 0.06f, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(radius))
-            .background(Z.tint(alpha + 0.015f))
-            .border(1.dp, Z.tint(0.08f), RoundedCornerShape(radius)),
-        content = content,
-    )
+fun Glass(modifier: Modifier = Modifier, radius: Dp = Rad.l, alpha: Float = 0.06f, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.lit(radius, Z.tint(alpha)), content = content)
 }
 
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Sp.xs), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             // the keyboard goes away first, so leaving never leaves it floating over the previous screen
-            IconButton(onClick = { focus.clearFocus(); onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "رجوع"), tint = Z.text) }
+            TapBox(tr("Back", "رجوع"), { focus.clearFocus(); onBack() }, Modifier.padding(start = Sp.xs).pressScale()) {
+                Box(Modifier.size(40.dp).lit(20.dp, Z.tint(0.06f)), contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = Z.text, modifier = Modifier.size(20.dp)) }
+            }
+            Spacer(Modifier.width(Sp.s))
         } else Spacer(Modifier.width(Sp.m))
-        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
 }
@@ -179,15 +182,12 @@ fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit
 // ------------------------------------------------------------------ chips & badges
 @Composable
 fun ZChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val accent = LocalAccent.current
     val ctx = LocalContext.current
-    val bg by animateColorAsState(if (selected) accent.copy(alpha = 0.16f) else Z.tint(0.045f), Motion.color(), label = "chip")
-    val bd by animateColorAsState(if (selected) accent.copy(alpha = 0.7f) else Z.tint(0.07f), Motion.color(), label = "chipb")
-    val fg by animateColorAsState(if (selected) accent else Z.text.copy(alpha = 0.86f), Motion.color(), label = "chipf")
+    val bg by animateColorAsState(if (selected) Z.text else Z.tint(0.07f), Motion.color(), label = "chip")
+    val fg by animateColorAsState(if (selected) Z.bg else Z.text.copy(alpha = 0.82f), Motion.color(), label = "chipf")
     Box(
-        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(Rad.s)).background(bg)
-            .border(1.dp, bd, RoundedCornerShape(Rad.s))
-            .selectable(selected, role = Role.Button) { Haptics.tick(ctx); onClick() }.padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.pressScale().heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(bg)
+            .selectable(selected, role = Role.Button) { Haptics.tick(ctx); onClick() }.padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -198,30 +198,26 @@ fun ZChip(text: String, selected: Boolean, onClick: () -> Unit) {
 fun ProBadge(modifier: Modifier = Modifier) {
     Box(
         modifier.clip(RoundedCornerShape(50))
-            .background(Brush.linearGradient(listOf(Color(0xFFF6D98B), Color(0xFFC9963A))))
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-    ) { Text("PRO", color = Color(0xFF2A1C05), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp) }
+            .background(Brush.linearGradient(listOf(Color(0xFFF3DDB0), Color(0xFFD0A461))))
+            .padding(horizontal = 7.dp, vertical = 1.dp)
+    ) { Text("Pro", color = Color(0xFF2A1C05), fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Z.manrope) }
 }
 
 @Composable
 fun NewBadge(modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(Color(0xCC0B0B12)).padding(horizontal = 7.dp, vertical = 2.dp),
+        modifier.clip(RoundedCornerShape(50)).background(Color(0xFF232326)).padding(horizontal = 7.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFF3DDC97)))
-        Spacer(Modifier.width(4.dp))
-        Text(tr("NEW", "جديد"), color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
-    }
+    ) { Text(tr("New", "جديد"), color = Color(0xFFE9E6DF), fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 /** Mini "wallpapers" the widgets are shown on, so previews look like a real home screen. */
 object Backdrops {
     private val sets = listOf(
-        listOf(Color(0xFF1B1830), Color(0xFF0B0B14), Color(0xFF231536)),
-        listOf(Color(0xFF3A1C5C), Color(0xFF14243F), Color(0xFF0E3B44)),
-        listOf(Color(0xFF4A2A1A), Color(0xFF1E1420), Color(0xFF3A1730)),
-        listOf(Color(0xFF0E3446), Color(0xFF0A1622), Color(0xFF123A35)),
+        listOf(Color(0xFF26262B), Color(0xFF111113), Color(0xFF1E1D22)),
+        listOf(Color(0xFF3B2F28), Color(0xFF17151A), Color(0xFF2B2436)),
+        listOf(Color(0xFF4A3024), Color(0xFF1C1517), Color(0xFF35202A)),
+        listOf(Color(0xFF1F3A44), Color(0xFF0F171C), Color(0xFF1C3432)),
         listOf(Color(0xFF2E2B26), Color(0xFF14130F), Color(0xFF3A3020)),
         listOf(Color(0xFFD9D4CC), Color(0xFFB8B0A4), Color(0xFFE8E2D8)),
     )
@@ -229,26 +225,34 @@ object Backdrops {
     fun brush(i: Int): Brush = Brush.linearGradient(sets[i.mod(sets.size)])
 }
 
+/** One choice out of a few: the lit pill slides (and stretches a touch) to the new one. */
 @Composable
 fun Segmented(items: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    val accent = LocalAccent.current
     val ctx = LocalContext.current
+    val rtl = Prefs.isRtlUi
+    val n = items.size.coerceAtLeast(1)
+    val at by androidx.compose.animation.core.animateFloatAsState(selected.toFloat(), if (Motion.reduced) androidx.compose.animation.core.tween(0) else Motion.snappy(), label = "seg")
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.m)).background(Z.surface2)
-            .border(1.dp, Z.line, RoundedCornerShape(Rad.m)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.m)).background(Z.tint(0.07f)).padding(4.dp).drawBehind {
+            val w = size.width / n
+            val far = kotlin.math.abs(at - selected).coerceAtMost(1f)
+            val pw = w * (1f + 0.10f * far * (1f - far) * 4f)
+            val left = (if (rtl) (n - 1 - at) else at) * w - (pw - w) / 2
+            val r = androidx.compose.ui.geometry.CornerRadius((Rad.m - 4.dp).toPx())
+            val o = Offset(left.coerceIn(0f, (size.width - pw).coerceAtLeast(0f)), 0f)
+            drawRoundRect(Z.text, o, androidx.compose.ui.geometry.Size(pw, size.height), r)
+        },
     ) {
         items.forEachIndexed { i, label ->
             val sel = i == selected
             var shrink by remember(label) { mutableStateOf(1f) }
-            val segBg by animateColorAsState(if (sel) accent else Color.Transparent, Motion.color(), label = "seg")
+            val fg by animateColorAsState(if (sel) Z.bg else Z.text.copy(alpha = 0.66f), Motion.color(), label = "segf")
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(Rad.m - 4.dp))
-                    .background(segBg)
-                    .selectable(sel, role = Role.Tab) { if (i != selected) Haptics.tick(ctx); onSelect(i) }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
+                    .selectable(sel, remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, role = Role.Tab) { if (i != selected) Haptics.tick(ctx); onSelect(i) }.heightIn(min = 42.dp).padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (sel) Color(0xFF14110A) else Z.sub, style = MaterialTheme.typography.labelLarge, lineHeight = 18.sp,
+                Text(label, color = fg, style = MaterialTheme.typography.labelLarge, lineHeight = 18.sp,
                     // a single word is never broken in two: it gets smaller until it fits (large text settings)
                     fontSize = MaterialTheme.typography.labelLarge.fontSize * shrink, softWrap = ' ' in label, maxLines = if (' ' in label) 2 else 1,
                     onTextLayout = { if (it.hasVisualOverflow && shrink > 0.62f) shrink *= 0.93f },
@@ -274,23 +278,24 @@ fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     val index = LocalSettingsIndex.current
     val req = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     if (index != null) index.requesters[title] = req
-    Text(title.uppercase(), modifier = Modifier.then(if (index != null) Modifier.bringIntoViewRequester(req) else Modifier)
-        .padding(start = Sp.l + 4.dp, end = Sp.l + 4.dp, top = Sp.l, bottom = Sp.s), color = Z.sub, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, letterSpacing = if (Prefs.isArabicUi) 0.sp else 1.2.sp)
+    Text(title, modifier = Modifier.then(if (index != null) Modifier.bringIntoViewRequester(req) else Modifier)
+        .padding(start = Sp.l + 4.dp, end = Sp.l + 4.dp, top = Sp.xl, bottom = Sp.s + 2.dp), color = Z.sub, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     androidx.compose.runtime.CompositionLocalProvider(LocalSectionTitle provides title) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Sp.l).clip(RoundedCornerShape(Rad.l))
-                .background(Z.surface)
-                .border(1.dp, Z.line, RoundedCornerShape(Rad.l)),
+            Modifier.fillMaxWidth().padding(horizontal = Sp.l).lit(Rad.l),
             content = content,
         )
     }
 }
 
-/** Coloured rounded square with an icon, used at the start of setting rows. */
+/**
+ * The icon at the start of a row. All of them share one quiet tile: rows are told apart by their words and their
+ * drawing, not by a rainbow. [color] is kept for callers whose colour carries meaning (a warning, a kind of widget).
+ */
 @Composable
-fun IconTile(icon: ImageVector, color: Color, size: Dp = 32.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(color.copy(alpha = if (Z.light) 0.12f else 0.15f)), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(size * 0.56f))
+fun IconTile(icon: ImageVector, color: Color, size: Dp = 36.dp, tinted: Boolean = false) {
+    Box(Modifier.size(size).lit(size * 0.32f, if (tinted) color.copy(alpha = 0.15f) else Z.tint(0.055f), if (tinted) 0.10f else 0.13f), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = if (tinted) color else Z.text.copy(alpha = 0.86f), modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -304,12 +309,12 @@ fun RowBase(label: String, sub: String? = null, onClick: (() -> Unit)? = null, t
             // a switch row is one control: the whole row flips it and the screen reader says on / off
             toggled != null -> Modifier.toggleable(toggled, role = Role.Switch) { onClick() }
             else -> Modifier.clickable(role = Role.Button, onClick = onClick)
-        }).heightIn(min = 56.dp).padding(horizontal = Sp.l, vertical = 6.dp),
+        }).heightIn(min = 60.dp).padding(horizontal = Sp.l, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { IconTile(icon, iconColor); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp), color = Z.text)
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, fontSize = 15.5.sp), color = Z.text)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp), color = Z.sub, modifier = Modifier.padding(top = 1.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -320,8 +325,9 @@ fun RowBase(label: String, sub: String? = null, onClick: (() -> Unit)? = null, t
 @Composable
 fun SwitchRow(label: String, value: Boolean, sub: String? = null, icon: ImageVector? = null, iconColor: Color = Color(0xFF8B7CFF), onChange: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    RowBase(label, sub, { Haptics.tick(ctx); onChange(!value) }, toggled = value, icon = icon, iconColor = iconColor) {
-        Switch(value, null, colors = SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
+    var down by remember { mutableStateOf(false) }
+    Box(Modifier.onPressed { down = it }) {
+        RowBase(label, sub, { Haptics.tick(ctx); onChange(!value) }, toggled = value, icon = icon, iconColor = iconColor) { ZSwitch(value, pressed = down) }
     }
 }
 
@@ -332,8 +338,8 @@ fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon:
     val accent = LocalAccent.current
     RowBase(label, onClick = { Haptics.tick(ctx); open = true }, icon = icon, iconColor = iconColor) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(options.firstOrNull { it.first == value }?.second ?: "", color = accent, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Icon(Icons.Rounded.UnfoldMore, null, tint = accent.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+            Text(options.firstOrNull { it.first == value }?.second ?: "", color = Z.sub, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Icon(Icons.Rounded.UnfoldMore, null, tint = Z.sub.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
         }
     }
     // a proper sheet instead of a cramped pop-up menu: big rows, the current one ticked
@@ -345,7 +351,7 @@ fun <T> ChoiceRow(label: String, value: T, options: List<Pair<T, String>>, icon:
             options.forEach { (v, l) ->
                 val on = v == value
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (on) accent.copy(alpha = 0.14f) else Color.Transparent)
+                    .background(if (on) Z.tint(0.07f) else Color.Transparent)
                     .selectable(on, role = Role.RadioButton) { Haptics.tick(ctx); onChange(v); open = false }.padding(horizontal = 14.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(l, color = if (on) Z.text else Z.text.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyLarge,
@@ -364,7 +370,7 @@ fun StepperRow(label: String, value: Int, range: IntRange, step: Int = 1, suffix
     RowBase(label, icon = icon, iconColor = iconColor) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundIcon(Icons.Rounded.Remove, tr("Decrease $label", "قلّل $label")) { onChange((value - step).coerceIn(range)) }
-            Text("$value$suffix", modifier = Modifier.widthIn(min = 48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+            Box(Modifier.widthIn(min = 48.dp), contentAlignment = Alignment.Center) { RollingNumber("$value$suffix", style = MaterialTheme.typography.labelLarge) }
             RoundIcon(Icons.Rounded.Add, tr("Increase $label", "زوّد $label")) { onChange((value + step).coerceIn(range)) }
         }
     }
@@ -374,7 +380,7 @@ fun StepperRow(label: String, value: Int, range: IntRange, step: Int = 1, suffix
 fun RoundIcon(icon: ImageVector, label: String?, size: Dp = 34.dp, onClick: () -> Unit) {
     val ctx = LocalContext.current
     TapBox(label, { Haptics.tick(ctx); onClick() }, Modifier.pressScale()) {
-        Box(Modifier.size(size).clip(CircleShape).background(Z.tint(0.1f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).lit(size / 2, Z.tint(0.08f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Z.text, modifier = Modifier.size(size * 0.58f))
         }
     }
@@ -394,40 +400,49 @@ fun ColorDot(color: Int, size: Dp = 30.dp, onClick: () -> Unit) {
 }
 
 @Composable
-fun Divider() = Box(Modifier.fillMaxWidth().padding(start = Sp.l + 46.dp, end = Sp.l).height(1.dp).background(Z.tint(0.055f)))
+fun Divider() = Box(Modifier.fillMaxWidth().padding(start = Sp.l + 50.dp).height(1.dp).background(Z.tint(0.05f)))
 
+/** The one action of a page: a bar of brushed metal in the app's colour. Light crosses it once, when it appears. */
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val accent = LocalAccent.current
     val ctx = LocalContext.current
-    // a soft breathing glow under the button and a light sweep across it
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "btn")
-    val breathe by t.animateFloat(0.35f, 0.7f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Reverse), label = "b")
-    val sweep by t.animateFloat(-0.5f, 1.6f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600, delayMillis = 900)), label = "s")
+    val sweep = remember { androidx.compose.animation.core.Animatable(-0.6f) }
+    val still = Motion.reduced || com.smrh.zujaj.security.Guard.isTest
+    LaunchedEffect(Unit) { if (!still) { delay(500); sweep.animateTo(1.7f, androidx.compose.animation.core.tween(1300, easing = Motion.ease)) } }
+    val ink = Color(0xFF17120A)
     Row(
-        modifier.pressScale().clip(RoundedCornerShape(50))
-            .drawWithContent {
-                // the button itself glows: a bright core that breathes, a lit top edge and a light sweep
-                val lit = androidx.compose.ui.graphics.lerp(accent, Color.White, 0.18f + 0.22f * (breathe - 0.35f) / 0.35f)
-                drawRect(Brush.horizontalGradient(listOf(accent, lit, accent)))
-                drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent), 0f, size.height * 0.55f))
-                val x = size.width * sweep
-                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), Offset(x - size.height * 1.4f, 0f), Offset(x, size.height)))
-                drawContent()
+        modifier.pressScale(0.97f).clip(RoundedCornerShape(50))
+            .drawBehind {
+                val hi = androidx.compose.ui.graphics.lerp(accent, Color.White, 0.34f); val lo = androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.10f)
+                drawRect(Brush.verticalGradient(listOf(hi, accent, lo)))
+                val x = size.width * sweep.value
+                if (sweep.value > -0.6f && sweep.value < 1.7f) drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f), Color.Transparent), Offset(x - size.height * 1.6f, 0f), Offset(x, size.height)))
             }
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f))), RoundedCornerShape(50))
-            .clickable { Haptics.click(ctx); onClick() }.padding(horizontal = 26.dp, vertical = 15.dp),
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(50))
+            .clickable(role = Role.Button) { Haptics.click(ctx); onClick() }.heightIn(min = 54.dp).padding(horizontal = 26.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { Icon(icon, null, tint = Color(0xFF14110A), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, color = Color(0xFF14110A), style = MaterialTheme.typography.labelLarge, fontSize = 15.sp)
+        if (icon != null) { Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, color = ink, style = MaterialTheme.typography.labelLarge, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The quieter action next to it. */
+@Composable
+fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    Row(modifier.pressScale(0.97f).lit(27.dp, Z.tint(0.07f)).clickable(role = Role.Button) { Haptics.tick(ctx); onClick() }.heightIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        if (icon != null) { Icon(icon, null, tint = Z.text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, color = Z.text, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 /** Shrinks a touch while pressed and springs back — makes every tap feel physical. */
-fun Modifier.pressScale(min: Float = 0.94f): Modifier = composed {
+fun Modifier.pressScale(min: Float = 0.96f): Modifier = composed {
     var down by remember { mutableStateOf(false) }
-    val k by androidx.compose.animation.core.animateFloatAsState(if (down) min else 1f, androidx.compose.animation.core.spring(0.45f, 700f), label = "press")
+    val k by androidx.compose.animation.core.animateFloatAsState(if (down) min else 1f, if (down) Motion.std(120) else androidx.compose.animation.core.spring(0.7f, 420f), label = "press")
     this.graphicsLayer { scaleX = k; scaleY = k }.pointerInput(Unit) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false); down = true
@@ -560,22 +575,21 @@ fun ZDialog(icon: ImageVector, title: String, sub: String? = null, iconColor: Co
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         var shown by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shown = true }
-        val k by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, Motion.std(Motion.MED), label = "dlg")
+        val k by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, Motion.arrive(420), label = "dlg")
         // a dialog keeps a dialog's proportions on every screen: never wider than 440dp, centred
         Column(
-            Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 22.dp).graphicsLayer { scaleX = 0.96f + 0.04f * k; scaleY = 0.96f + 0.04f * k; alpha = k.coerceIn(0f, 1f) }
-                .clip(RoundedCornerShape(Rad.xl)).background(Z.surface)
-                .border(1.dp, Z.line, RoundedCornerShape(Rad.xl)).padding(horizontal = 22.dp, vertical = 24.dp),
+            Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 22.dp).graphicsLayer { scaleX = 0.95f + 0.05f * k; scaleY = 0.95f + 0.05f * k; translationY = (1f - k) * 24.dp.toPx(); alpha = k.coerceIn(0f, 1f) }
+                .lit(Rad.xl, androidx.compose.ui.graphics.lerp(Z.surface, Z.surface2, 0.5f), 0.2f).padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(Rad.l)).background(iconColor.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = iconColor, modifier = Modifier.size(28.dp))
+            Box(Modifier.size(56.dp).lit(18.dp, iconColor.copy(alpha = 0.13f), 0.2f), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = iconColor, modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.height(14.dp))
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Z.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(title, fontSize = 21.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = Z.text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (sub != null) {
                 Spacer(Modifier.height(6.dp))
-                Text(sub, color = Z.sub, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(sub, color = Z.sub, fontSize = 14.sp, lineHeight = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(18.dp))
             content()
@@ -608,7 +622,7 @@ fun ZField(
         modifier = modifier.fillMaxWidth().graphicsLayer { translationX = shake.value }.onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = placeholder },
         decorationBox = { inner ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Z.tint(0.07f)).border(1.5.dp, ring, RoundedCornerShape(18.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.m)).background(Z.tint(0.065f)).border(1.5.dp, ring, RoundedCornerShape(Rad.m))
                 .heightIn(min = 52.dp).padding(start = 16.dp, end = if (password) 4.dp else 16.dp, top = if (password) 2.dp else if (big) 16.dp else 15.dp, bottom = if (password) 2.dp else if (big) 16.dp else 15.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) { Icon(icon, null, tint = if (focused) accent else Z.sub, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)) }
                 Box(Modifier.weight(1f), contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {

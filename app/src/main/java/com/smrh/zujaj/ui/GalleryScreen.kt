@@ -75,9 +75,9 @@ fun GalleryScreen(nav: Nav) {
                     val cfg = remember(g.code) { ShareDesign.decode(g.code) } ?: return@items
                     var liked by remember(g.id) { mutableStateOf(Gallery.liked(g.id)) }
                     var likes by remember(g.id) { mutableLongStateOf(g.likes) }
-                    Column(Modifier.clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l))
+                    Column(Modifier.lit(Rad.l, Z.surface)
                         .clickable { nav.go(Screen.Editor(cfg.styleId, shared = g.code)) }) {
-                        Box(Modifier.fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(Rad.m)).background(Backdrops.brush(g.id.hashCode())).padding(12.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(6.dp).inset(Rad.l - 6.dp).background(Backdrops.brush(g.id.hashCode())).padding(12.dp), contentAlignment = Alignment.Center) {
                             WidgetPreview(cfg, if (Catalog.byId(cfg.styleId)?.shape == Shape.SMALL) Modifier.fillMaxWidth(0.85f) else Modifier.fillMaxWidth(), density = 1.8f)
                         }
                         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +89,7 @@ fun GalleryScreen(nav: Nav) {
                             }.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Like", "إعجاب"), tint = if (liked) Color(0xFFFF6B9A) else Z.sub, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("$likes", fontSize = 12.sp, color = Z.sub)
+                                RollingNumber("$likes", fontSize = 13.sp, color = Z.sub)
                             }
                         }
                     }

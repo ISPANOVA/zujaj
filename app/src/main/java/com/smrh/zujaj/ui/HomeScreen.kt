@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -103,8 +104,9 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -209,8 +211,7 @@ fun HomeScreen(nav: Nav) {
                 }
             }
         }
-        Box(Modifier.fillMaxSize().nestedScroll(watch)) {
-            content()
+        GlassStage(Modifier.fillMaxSize().nestedScroll(watch), page = { content() }) {
             key(ver, Prefs.uiLang) { DockBar(tab, folded, Modifier.align(Alignment.BottomCenter), onUnfold = { folded = false }) { tab = it } }
         }
     }
@@ -221,7 +222,6 @@ val LocalDockSpace = androidx.compose.runtime.compositionLocalOf { 120.dp }
 
 @Composable
 private fun NavRail(tab: Int, onTab: (Int) -> Unit) {
-    val accent = LocalAccent.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
         Modifier.width(88.dp).fillMaxHeight().navigationBarsPadding().padding(vertical = Sp.l),
@@ -234,14 +234,14 @@ private fun NavRail(tab: Int, onTab: (Int) -> Unit) {
         Spacer(Modifier.height(Sp.xl))
         dests.forEachIndexed { i, d ->
             val sel = i == tab
-            val pill by androidx.compose.animation.animateColorAsState(if (sel) accent.copy(alpha = 0.18f) else Color.Transparent, Motion.color(), label = "rp")
-            val fg by androidx.compose.animation.animateColorAsState(if (sel) accent else Z.sub, Motion.color(), label = "rf")
+            val pill by androidx.compose.animation.animateColorAsState(if (sel) Z.text else Color.Transparent, Motion.color(), label = "rp")
+            val fg by androidx.compose.animation.animateColorAsState(if (sel) Z.text else Z.sub, Motion.color(), label = "rf")
             Column(
                 Modifier.width(72.dp).clip(RoundedCornerShape(Rad.m)).clickable { Haptics.tick(ctx); onTab(i) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.width(56.dp).height(32.dp).clip(RoundedCornerShape(50)).background(pill), contentAlignment = Alignment.Center) {
-                    Icon(d.icon, null, tint = fg, modifier = Modifier.size(22.dp))
+                    Icon(d.icon, null, tint = if (sel) Z.bg else fg, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(tr(d.en, d.ar), color = fg, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
@@ -251,8 +251,8 @@ private fun NavRail(tab: Int, onTab: (Int) -> Unit) {
 }
 
 /**
- * The floating dock: icons only on a dark capsule, a soft light disc behind the chosen one. Slide a finger along it
- * and the disc follows, ticking as it passes each icon; let go to open that one. When folded (while scrolling down)
+ * The floating dock: a bar of liquid glass over the page, with a drop of thicker glass over the chosen icon. Slide a finger
+ * along it and the drop follows, stretching with its speed, ticking as it passes each icon; let go to open that one. When folded (while scrolling down)
  * it shrinks to one round button with the current icon at the bottom left; tap it to open the dock again.
  */
 @Composable
@@ -262,21 +262,20 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
     val curTab by androidx.compose.runtime.rememberUpdatedState(tab)
     val curOnTab by androidx.compose.runtime.rememberUpdatedState(onTab)
     val n = dests.size
-    val itemW = 60.dp; val barH = 64.dp; val pad = 6.dp; val ball = 56.dp
+    val itemW = 62.dp; val barH = 66.dp; val pad = 6.dp; val ball = 58.dp
     val barW = itemW * n + pad * 2
     // finger position while scrubbing (as a fractional index); null when not touching
     var drag by remember { mutableStateOf<Float?>(null) }
     var hover by remember { mutableIntStateOf(tab) }
     val pos by androidx.compose.animation.core.animateFloatAsState(drag ?: tab.toFloat(),
-        if (drag != null) androidx.compose.animation.core.spring(stiffness = 3000f) else androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 600f), label = "disc")
+        if (drag != null) androidx.compose.animation.core.spring(stiffness = 2200f) else androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f), label = "disc")
+    // the drop pulls long while it travels and is round again when it rests
+    val pull = kotlin.math.abs((drag ?: tab.toFloat()) - pos).coerceAtMost(1f)
     // one progress value drives the whole fold: 0 = open bar in the middle, 1 = round button at the left
     val f by androidx.compose.animation.core.animateFloatAsState(if (folded) 1f else 0f,
-        androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.1f, 1f)), label = "fold")
+        if (Motion.reduced) androidx.compose.animation.core.tween(0) else Motion.gentle(), label = "fold")
     val rtl = Prefs.isRtlUi
-    // the bar wears the app's own colour
     val acc = LocalAccent.current
-    val barTop = androidx.compose.ui.graphics.lerp(Color(0xFF1A1A1F), acc, 0.18f)
-    val barBottom = androidx.compose.ui.graphics.lerp(Color(0xFF0E0E11), acc, 0.08f)
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
     ) {
@@ -287,10 +286,8 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
         val x = ((full - barW) / 2) * (1f - f)
         Box(
             Modifier.absoluteOffset(x = x).width(w).height(h).align(androidx.compose.ui.AbsoluteAlignment.CenterLeft)
-                .shadow(18.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(RoundedCornerShape(50))
-                .background(Brush.verticalGradient(listOf(barTop, barBottom)))
-                .border(1.dp, acc.copy(alpha = 0.28f), RoundedCornerShape(50))
+                .shadow(22.dp, RoundedCornerShape(50), ambientColor = Color.Black, spotColor = Color.Black)
+                .liquidGlass(33.dp)
                 .pointerInput(n, rtl, folded) {
                     if (folded) {
                         detectTapGestures { Haptics.tick(ctx); onUnfold() }
@@ -324,8 +321,15 @@ private fun DockBar(tab: Int, folded: Boolean, modifier: Modifier, onUnfold: () 
             val openAlpha = (1f - f * 2.2f).coerceIn(0f, 1f)
             if (openAlpha > 0f) Box(Modifier.requiredWidth(barW).fillMaxHeight().graphicsLayer { alpha = openAlpha }) {
                 val discX = pad + itemW * (if (rtl) (n - 1 - pos) else pos)
-                Box(Modifier.absoluteOffset(x = discX).width(itemW).fillMaxHeight().padding(vertical = 5.dp)
-                    .clip(RoundedCornerShape(50)).background(Brush.radialGradient(listOf(acc.copy(alpha = 0.38f), acc.copy(alpha = 0.16f)))))
+                Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterLeft).absoluteOffset(x = discX).width(itemW).fillMaxHeight().padding(vertical = 5.dp)
+                    .graphicsLayer { scaleX = 1f + 0.34f * pull; scaleY = 1f - 0.16f * pull }
+                    .drawBehind {
+                        val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                        drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.07f))), cornerRadius = r)
+                        val l = 1.dp.toPx()
+                        drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.18f))), androidx.compose.ui.geometry.Offset(l / 2, l / 2),
+                            androidx.compose.ui.geometry.Size(size.width - l, size.height - l), r, style = androidx.compose.ui.graphics.drawscope.Stroke(l))
+                    })
                 Row(Modifier.fillMaxSize().padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) {
                     dests.forEachIndexed { i, d ->
                         val near = 1f - kotlin.math.abs(pos - i).coerceAtMost(1f)
@@ -433,12 +437,12 @@ fun perRow(shape: Shape, widthDp: Int): Int = when (shape) {
 /** A widget on a soft stage that looks like a bit of a home screen; badge in the corner, name under it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PreviewTile(st: WidgetStyle, modifier: Modifier = Modifier, showName: Boolean = true, stage: androidx.compose.ui.unit.Dp? = null, compact: Boolean = false, share: Boolean = false, onClick: () -> Unit) {
+fun PreviewTile(st: WidgetStyle, modifier: Modifier = Modifier, showName: Boolean = true, stage: androidx.compose.ui.unit.Dp? = null, compact: Boolean = false, share: Boolean = false, held: Boolean = false, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val small = st.shape == Shape.SMALL
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.96f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 500f), label = "press")
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.965f else 1f, if (pressed) Motion.std(120) else androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 420f), label = "press")
     var menu by remember { mutableStateOf(false) }
     // each design sits on one of our calm dark wallpapers, so it looks like it would on a real home screen
     val wall = remember(st.id) { stageWalls[(st.id.hashCode() and 0x7fffffff) % stageWalls.size] }
@@ -448,24 +452,28 @@ fun PreviewTile(st: WidgetStyle, modifier: Modifier = Modifier, showName: Boolea
     }
     val accent = LocalAccent.current
     Box(modifier) {
-    Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(24.dp))
-        .combinedClickable(interactionSource = src, indication = androidx.compose.material3.ripple(), onClick = onClick,
-            onLongClick = { Haptics.click(ctx); menu = true })) {
+    Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(26.dp))
+        // while it can be dragged, touches belong to the page and not to the card
+        .then(if (held) Modifier else Modifier.combinedClickable(interactionSource = src, indication = null, onClick = onClick,
+            onLongClick = { Haptics.click(ctx); menu = true }))) {
         Box(
-            Modifier.fillMaxWidth().then(if (stage != null) Modifier.height(stage) else Modifier).then(if (share) Modifier.sharedWidget(st.id) else Modifier).clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF17171D), Color(0xFF101015))))
-                .border(1.dp, Z.tint(0.07f), RoundedCornerShape(24.dp)),
+            Modifier.fillMaxWidth().then(if (stage != null) Modifier.height(stage) else Modifier).then(if (share) Modifier.sharedWidget(st.id) else Modifier).clip(RoundedCornerShape(26.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF1B1B1E), Color(0xFF111113)))),
             contentAlignment = Alignment.Center,
         ) {
             wallImg?.let { androidx.compose.foundation.Image(it, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.85f) }
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.18f)))
-            Box(Modifier.padding(if (compact) 8.dp else if (small) 16.dp else 14.dp), contentAlignment = Alignment.Center) {
-                WidgetPreview(st.defaultConfig(), if (stage != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), density = 2f)
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(26.dp)))
+            Box(Modifier.padding(if (compact) 10.dp else if (small) 16.dp else 14.dp), contentAlignment = Alignment.Center) {
+                if (stage == null) WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 2f)
+                // a fixed stage: the whole design fits inside it, whatever its shape
+                else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                    WidgetPreview(st.defaultConfig(), Modifier.width(minOf(maxWidth, maxHeight * (st.shape.dw.toFloat() / st.shape.dh))), density = 2f)
+                }
             }
         }
         if (showName) {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 9.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(st.name(Prefs.isArabicUi), color = Z.text.copy(alpha = 0.9f), fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(st.name(Prefs.isArabicUi), color = Z.text.copy(alpha = 0.9f), fontSize = if (compact) 13.sp else 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(6.dp))
                 if (Flags.isPro(st)) ProBadge() else if (Flags.isNew(st)) NewBadge()
@@ -507,36 +515,15 @@ fun sizeLabel(s: Shape) = when (s) {
     Shape.XL -> tr("Board · 4×5", "لوحة · ٤×٥")
 }
 
-@Composable
-private fun SectionHeader(title: String, count: Int?, onAll: (() -> Unit)?, icon: ImageVector? = null, color: Color = LocalAccent.current) {
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(19.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (count != null) Text(tr("$count widgets", "$count ويدجت"), color = Z.sub, fontSize = 12.sp)
-        }
-        if (onAll != null) {
-            Row(Modifier.clip(RoundedCornerShape(50)).background(Z.tint(0.06f)).clickable(onClick = onAll).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("See all", "الكل"), color = Z.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Z.sub, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-}
 
-/** Small subheading inside a list, e.g. "Wide · 12". */
+
+/** Small subheading inside a list: the size on one side, how many on the other. */
 @Composable
 private fun GroupLabel(text: String) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Z.sub, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f).height(1.dp).background(Z.line))
+    val (a, b) = text.split(" · ").let { it[0] to it.getOrNull(1) }
+    Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(a, color = Z.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (b != null) Text(b, color = Z.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -594,30 +581,25 @@ fun DiscoverTab(nav: Nav) {
         // ---- header: greeting + wordmark on a still light wash (no looping motion on the home page —
         // it cost battery and pulled the eye away from the widgets), then a real search entry
         item(key = "head") {
-            Column(Modifier.fillMaxWidth().drawBehind {
-                val r = minOf(size.width, 1100f) * 0.75f
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF7C6CF2).copy(alpha = if (Z.light) 0.10f else 0.20f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(r * 0.25f, 0f), radius = r), radius = r, center = androidx.compose.ui.geometry.Offset(r * 0.25f, 0f))
-            }.padding(start = gut, end = gut, top = Sp.l, bottom = Sp.s)) {
+            Column(Modifier.fillMaxWidth().padding(start = gut, end = gut, top = Sp.xl, bottom = Sp.s)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(greet, color = Z.sub, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(tr("Zujaj", "زجاج"), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, color = Z.text)
+                        Text(greet, color = Z.sub, fontSize = 14.sp, fontWeight = FontWeight.Normal)
+                        RevealText(tr("Zujaj", "زجاج"), fontSize = 40.sp, lineHeight = 54.sp)
                     }
-                    if (pro) RoundAction(Icons.Rounded.WorkspacePremium, Z.tint(0.06f), Z.pro, tr("Zujaj Pro", "زجاج برو")) { nav.go(Screen.Paywall) }
-                    else Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(Z.pro.copy(alpha = 0.14f)).border(1.dp, Z.pro.copy(alpha = 0.45f), RoundedCornerShape(50))
-                        .clickable { nav.go(Screen.Paywall) }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.WorkspacePremium, null, tint = Z.pro, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Pro", color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(Modifier.pressScale().heightIn(min = 44.dp).lit(22.dp, Z.pro.copy(alpha = 0.12f), 0.24f)
+                        .clickable { nav.go(Screen.Paywall) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.WorkspacePremium, if (pro) tr("Zujaj Pro", "زجاج برو") else null, tint = Z.pro, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("Pro", color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 15.sp, fontFamily = Z.manrope)
                     }
                 }
                 Spacer(Modifier.height(Sp.l))
                 // search as a field, not a lone icon: the first thing most people want is "find me a prayer clock"
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Rad.m)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.m))
-                    .clickable { nav.go(Screen.Search) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Search, null, tint = Z.sub, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(tr("Search widgets — clock, prayer, calendar…", "ابحث — ساعة، صلاة، تقويم…"), color = Z.sub, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth().pressScale(0.985f).heightIn(min = 54.dp).lit(27.dp, Z.tint(0.06f)).clickable { nav.go(Screen.Search) }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search, null, tint = Z.text.copy(alpha = 0.8f), modifier = Modifier.size(21.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(tr("Clock, prayer, calendar…", "ساعة، صلاة، تقويم…"), color = Z.sub, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -632,61 +614,15 @@ fun DiscoverTab(nav: Nav) {
         // ---- showcase and the Wallpapers entry. Phones stack them; wide windows put them side by side so the
         // first screen shows both without a tall empty band.
         item(key = "show") {
-            val showcase: @Composable (Modifier) -> Unit = { m ->
-                if (featured.isNotEmpty()) {
-                    val pager = rememberPagerState { featured.size }
-                    if (!still) LaunchedEffect(pager) { while (true) { delay(5000); pager.animateScrollToPage((pager.currentPage + 1) % featured.size, animationSpec = Motion.std(Motion.SLOW * 2)) } }
-                    Column(m) {
-                        HorizontalPager(pager, contentPadding = PaddingValues(horizontal = if (wide) 0.dp else gut), pageSpacing = 12.dp) { page ->
-                            val st = featured[page]
-                            val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
-                            val cardH = if (wide) 230.dp else 196.dp
-                            val capH = 58.dp
-                            Column(Modifier.fillMaxWidth().height(cardH)
-                                .graphicsLayer { alpha = 1f - 0.35f * kotlin.math.abs(off) }
-                                .clip(RoundedCornerShape(Rad.xl)).background(Z.surface)
-                                .border(1.dp, Z.tint(0.08f), RoundedCornerShape(Rad.xl))
-                                .clickable { nav.go(Screen.Editor(st.id)) }) {
-                                // the widget sits on its own stage and is sized to fit it — never cut by the caption
-                                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(6.dp).clip(RoundedCornerShape(Rad.l)).background(Backdrops.brush(page + 1)),
-                                    contentAlignment = Alignment.Center) {
-                                    val fitW = minOf(maxWidth - 32.dp, (maxHeight - 28.dp) * (st.shape.dw.toFloat() / st.shape.dh))
-                                    Box(Modifier.width(fitW).graphicsLayer { translationX = off * 40.dp.toPx() }) {
-                                        WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 2.3f)
-                                    }
-                                }
-                                Row(Modifier.fillMaxWidth().height(capH).padding(start = 18.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(tr("Editor's pick", "اختيارنا"), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        Text(st.name(Prefs.isArabicUi), color = Z.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                    }
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Z.sub, modifier = Modifier.size(20.dp))
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
-                            repeat(featured.size) { i ->
-                                val sel = i == pager.currentPage
-                                val w by androidx.compose.animation.core.animateDpAsState(if (sel) 18.dp else 6.dp, Motion.std(), label = "dot")
-                                Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(w).clip(RoundedCornerShape(50)).background(if (sel) accent else Z.tint(0.18f)))
-                            }
-                        }
-                    }
-                }
-            }
-            // the wallpaper studio moved to the Wallpapers tab in the bottom bar
-            showcase(Modifier.padding(top = Sp.s, bottom = Sp.s))
+            if (featured.isNotEmpty()) Showcase(featured, gut, wide, still, nav)
         }
         // ---- jump straight to a kind of widget
         item(key = "cats") {
-            LazyRow(contentPadding = PaddingValues(horizontal = gut, vertical = Sp.s), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(cats, key = { it.name }) { c ->
-                    Column(Modifier.width(72.dp).clip(RoundedCornerShape(Rad.m)).clickable { Haptics.tick(ctxHome); chip = c.name; jumpToTabs = true }.padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        IconTile(catIcon(c), catColor(c), 48.dp)
-                        Spacer(Modifier.height(6.dp))
-                        Text(if (Prefs.isArabicUi) c.ar else c.en, fontSize = 12.sp, color = Z.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+            val faces = remember(flags) { cats.mapNotNull { c -> all.filter { it.cat == c }.let { l -> l.firstOrNull { it.shape == Shape.SMALL && it.popular } ?: l.firstOrNull { it.shape == Shape.SMALL } ?: l.firstOrNull { it.shape == Shape.LARGE } ?: l.firstOrNull() }?.let { c to it } } }
+            Column {
+                Head(tr("Browse by kind", "كل نوع لوحده"), gut)
+                LazyRow(contentPadding = PaddingValues(horizontal = gut), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(faces, key = { it.first.name }) { (c, st) -> KindCard(c, st) { Haptics.tick(ctxHome); chip = c.name; jumpToTabs = true } }
                 }
             }
         }
@@ -694,10 +630,10 @@ fun DiscoverTab(nav: Nav) {
         val recent = Prefs.getString("recent").split(",").filter { it.isNotBlank() }.mapNotNull { id -> all.firstOrNull { it.id == id } }
         if (recent.isNotEmpty()) item(key = "recent") {
             Column {
-                Text(tr("Recently opened", "فتحتها قريب"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Z.text, modifier = Modifier.padding(start = gut, end = gut, top = Sp.m, bottom = Sp.s))
+                Head(tr("Recently opened", "فتحتها قريب"), gut)
                 LazyRow(contentPadding = PaddingValues(horizontal = gut), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recent, key = { "rec_" + it.id }) { st ->
-                        PreviewTile(st, Modifier.width(if (st.shape == Shape.SMALL) 130.dp else 220.dp), stage = 120.dp, compact = true) { nav.go(Screen.Editor(st.id)) }
+                        PreviewTile(st, Modifier.width(if (st.shape == Shape.SMALL) 144.dp else 236.dp), stage = 136.dp, compact = true) { nav.go(Screen.Editor(st.id)) }
                     }
                 }
             }
@@ -706,28 +642,25 @@ fun DiscoverTab(nav: Nav) {
         val top = flags.top.mapNotNull { id -> all.firstOrNull { it.id == id } }
         if (top.isNotEmpty()) item(key = "top") {
             Column {
-                Text(tr("Most added", "الأكتر إضافة"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Z.text, modifier = Modifier.padding(start = gut, end = gut, top = Sp.m, bottom = Sp.s))
+                Head(tr("Most added", "الأكتر إضافة"), gut)
                 LazyRow(contentPadding = PaddingValues(horizontal = gut), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(top, key = { "top_" + it.id }) { st ->
-                        PreviewTile(st, Modifier.width(if (st.shape == Shape.SMALL) 130.dp else 220.dp), stage = 120.dp, compact = true) { nav.go(Screen.Editor(st.id)) }
+                        PreviewTile(st, Modifier.width(if (st.shape == Shape.SMALL) 144.dp else 236.dp), stage = 136.dp, compact = true) { nav.go(Screen.Editor(st.id)) }
                     }
                 }
             }
         }
         // ---- ready-made sets and community designs: two matching cards
         item(key = "sets") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = Sp.m), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = gut, end = gut, top = Sp.xl, bottom = Sp.m), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SetsCard(nav, Modifier.weight(1f))
                 FeatureCard(tr("Community designs", "تصاميم الناس"), tr("Made by people — use any", "عملها ناس — استخدم أي واحدة"),
-                    Color(0xFF4DB5FF), Modifier.weight(1f), onClick = { nav.go(Screen.Gallery) }) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        listOf(-1, 1, 0).forEach { k ->
-                            Box(Modifier.offset(x = (k * 22).dp, y = (if (k == 0) 0 else 8).dp).graphicsLayer { rotationZ = k * 9f }
-                                .size(56.dp).clip(RoundedCornerShape(16.dp)).background(Z.surface2).border(1.dp, Z.tint(0.12f), RoundedCornerShape(16.dp)),
-                                contentAlignment = Alignment.Center) {
-                                Icon(when (k) { -1 -> Icons.Rounded.Schedule; 1 -> Icons.Rounded.WbSunny; else -> Icons.Rounded.Groups }, null,
-                                    tint = if (k == 0) Color(0xFF4DB5FF) else Z.sub, modifier = Modifier.size(26.dp))
-                            }
+                    LocalAccent.current, Modifier.weight(1f), onClick = { nav.go(Screen.Gallery) }) {
+                    val fan = remember(flags) { listOf("clock_neon", "calli_lawn", "event_ring", "w_today_tomorrow").mapNotNull { id -> all.firstOrNull { it.id == id } }.take(3) }
+                    Box(Modifier.fillMaxSize().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                        fan.forEachIndexed { i, st ->
+                            Box(Modifier.width(if (st.shape == Shape.SMALL) 74.dp else 122.dp).offset(x = (if (i == 1) 26 else if (i == 0) -26 else 4).dp, y = (if (i == 2) 26 else if (i == 0) -14 else -20).dp)
+                                .graphicsLayer { rotationZ = if (i == 0) -7f else if (i == 1) 8f else -2f }) { WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 1.6f) }
                         }
                     }
                 }
@@ -735,11 +668,7 @@ fun DiscoverTab(nav: Nav) {
         }
         // ---- collection tabs (stay on top while scrolling)
         stickyHeader(key = "tabs") {
-            LazyRow(Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = gut, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val keys = listOf("popular", "new", "free") + cats.map { it.name }
-                items(keys, key = { it }) { k -> TabPill(collectionTitle(k), chip == k, accent) { chip = k } }
-            }
+            SlidingTabs(listOf("popular", "new", "free") + cats.map { it.name }, chip, { collectionTitle(it) }, Modifier.padding(vertical = 4.dp), edge = gut, floating = true) { chip = it }
         }
         if (list.isEmpty()) item(key = "empty_$chip") { EmptyNote() }
         // ---- the chosen collection, grouped by size; rows slide in one after another
@@ -749,7 +678,7 @@ fun DiscoverTab(nav: Nav) {
         listOf(Shape.SMALL, Shape.WIDE, Shape.BANNER, Shape.TALL, Shape.LARGE, Shape.XL).forEach { shape ->
             val group = list.filter { it.shape == shape }
             if (group.isEmpty()) return@forEach
-            item(key = "g_${chip}_$shape") { GroupLabel("${shapeGroupTitle(shape)} · ${group.size}") }
+            item(key = "g_${chip}_$shape") { Box(Modifier.padding(horizontal = gut)) { GroupLabel("${shapeGroupTitle(shape)} · ${group.size}") } }
             val per = perRow(shape, screenDp)
             val rows = group.chunked(per)
             rows.forEach { row ->
@@ -757,7 +686,7 @@ fun DiscoverTab(nav: Nav) {
                 item(key = "r_${chip}_${row.joinToString { it.id }}") {
                     // rows rise in once, lightly staggered; scrolling back up doesn't replay it
                     val shown = remember { androidx.compose.animation.core.Animatable(if (still || entered) 1f else 0f) }
-                    LaunchedEffect(Unit) { if (shown.value < 1f) { delay((order.coerceAtMost(5) * 40L)); shown.animateTo(1f, Motion.std(Motion.SLOW)) } }
+                    LaunchedEffect(Unit) { if (shown.value < 1f) { delay((order.coerceAtMost(5) * 55L)); shown.animateTo(1f, Motion.arrive(620)) } }
                     Row(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 7.dp)
                         .graphicsLayer { alpha = shown.value; translationY = (1f - shown.value) * 18.dp.toPx() },
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -787,19 +716,73 @@ fun DiscoverTab(nav: Nav) {
     }
 }
 
-/** Collection tab: the selected one fills with colour and grows a little (springy). */
+
+
+/**
+ * The window display: one widget at a time, hung on its own wallpaper. The picture behind moves slower than the widget as
+ * you swipe, and the line underneath fills until the next one comes in.
+ */
 @Composable
-private fun TabPill(text: String, sel: Boolean, accent: Color, onClick: () -> Unit) {
-    // tabs float over the page (no bar behind them), so each pill carries its own frosted fill
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val bg by androidx.compose.animation.animateColorAsState(if (sel) accent else Z.surface2.copy(alpha = 0.96f), Motion.color(), label = "tbg")
-    val fg by androidx.compose.animation.animateColorAsState(if (sel) Color(0xFF14110A) else Z.text.copy(alpha = 0.88f), Motion.color(), label = "tfg")
-    Box(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(50)).background(bg)
-        .border(1.dp, if (sel) Color.Transparent else Z.tint(0.09f), RoundedCornerShape(50))
-        .clickable { Haptics.tick(ctx); onClick() }.padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = fg, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+private fun Showcase(featured: List<WidgetStyle>, gut: androidx.compose.ui.unit.Dp, wide: Boolean, still: Boolean, nav: Nav) {
+    val pager = rememberPagerState { featured.size }
+    val fill = remember { androidx.compose.animation.core.Animatable(0f) }
+    val calm = still || com.smrh.zujaj.security.Guard.isTest
+    if (!calm) LaunchedEffect(pager.settledPage) {
+        fill.snapTo(0f)
+        fill.animateTo(1f, androidx.compose.animation.core.tween(6500, easing = androidx.compose.animation.core.LinearEasing))
+        // the finger wins: a page being dragged is never pulled away
+        if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % featured.size, animationSpec = Motion.arrive(1100))
+    }
+    HorizontalPager(pager, Modifier.padding(top = Sp.m, bottom = Sp.s), contentPadding = PaddingValues(horizontal = gut), pageSpacing = 12.dp) { page ->
+        val st = featured[page]
+        val wall = heroWalls[page % heroWalls.size]
+        val img by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, wall) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { heroPics.getOrPut(wall) { WallLibrary.paint(WallLibrary.all[wall], 720, 1560).asImageBitmap() } }.getOrNull() }
+        }
+        fun off() = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f) * (if (Prefs.isRtlUi) -1 else 1)
+        Box(Modifier.fillMaxWidth().height(if (wide) 340.dp else 372.dp).pressScale(0.985f).clip(RoundedCornerShape(Rad.xl)).background(Z.surface2).clickable { nav.go(Screen.Editor(st.id)) }) {
+            img?.let { androidx.compose.foundation.Image(it, null, Modifier.matchParentSize().graphicsLayer { scaleX = 1.16f; scaleY = 1.16f; translationX = off() * 46.dp.toPx() }, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.10f), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f)))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.06f))), RoundedCornerShape(Rad.xl)))
+            // sized to fit its stage, never cut by the words
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 104.dp), contentAlignment = Alignment.Center) {
+                val fitW = minOf(maxWidth, maxHeight * (st.shape.dw.toFloat() / st.shape.dh))
+                Box(Modifier.width(fitW).graphicsLayer { translationX = -off() * 34.dp.toPx() }) { WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 2.6f) }
+            }
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(st.name(Prefs.isArabicUi), color = Color.White, fontSize = 21.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    if (Flags.isPro(st)) ProBadge() else Text(tr("Free", "مجاني"), color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(14.dp))
+                PageLine(featured.size, page, { if (calm) 1f else if (pager.settledPage == page) fill.value else 0f })
+            }
+        }
     }
 }
+private val heroWalls = listOf(6, 31, 26, 8, 33, 5, 27, 30)
+private val heroPics = java.util.concurrent.ConcurrentHashMap<Int, androidx.compose.ui.graphics.ImageBitmap>()
+
+/** A kind of widget, shown by one of its own designs instead of a coloured icon. */
+@Composable
+private fun KindCard(c: Cat, st: WidgetStyle, onClick: () -> Unit) {
+    val wall = stageWalls[c.ordinal % stageWalls.size]
+    val img by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, wall) { if (!com.smrh.zujaj.security.Guard.isTest) value = WallLibrary.thumb(WallLibrary.all[wall]) }
+    Column(Modifier.width(112.dp).pressScale().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)) {
+        Box(Modifier.size(112.dp).clip(RoundedCornerShape(Rad.l)).background(Z.surface2), contentAlignment = Alignment.Center) {
+            img?.let { androidx.compose.foundation.Image(it, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(Rad.l)))
+            Box(Modifier.fillMaxSize().padding(if (st.shape == Shape.SMALL) 14.dp else 8.dp), contentAlignment = Alignment.Center) { WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 1.4f) }
+        }
+        Text(if (Prefs.isArabicUi) c.ar else c.en, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = Z.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 9.dp))
+    }
+}
+
+/** A heading on the home page. */
+@Composable
+private fun Head(title: String, gut: androidx.compose.ui.unit.Dp) =
+    Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Z.text, modifier = Modifier.padding(start = gut + 4.dp, end = gut + 4.dp, top = Sp.xl, bottom = Sp.m))
 
 @Composable
 private fun EmptyNote() = EmptyState(Icons.Rounded.GridView, tr("Nothing here yet", "مفيش حاجة هنا لسه"), tr("Try another collection above.", "جرّب مجموعة تانية من فوق."))
@@ -808,26 +791,18 @@ private fun EmptyNote() = EmptyState(Icons.Rounded.GridView, tr("Nothing here ye
 @Composable
 fun EmptyState(icon: ImageVector, title: String, body: String, action: String? = null, onAction: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Sp.xxl, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // a small glass stack: two tilted panes behind a lit one carrying the icon
-        val accent = LocalAccent.current
-        Box(Modifier.size(width = 150.dp, height = 112.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.offset(x = (-30).dp, y = 8.dp).graphicsLayer { rotationZ = -12f }.size(72.dp, 84.dp).clip(RoundedCornerShape(20.dp))
-                .background(Z.tint(0.05f)).border(1.dp, Z.line, RoundedCornerShape(20.dp)))
-            Box(Modifier.offset(x = 30.dp, y = 8.dp).graphicsLayer { rotationZ = 12f }.size(72.dp, 84.dp).clip(RoundedCornerShape(20.dp))
-                .background(Z.tint(0.05f)).border(1.dp, Z.line, RoundedCornerShape(20.dp)))
-            Box(Modifier.size(84.dp, 96.dp).clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.28f), Z.surface)))
-                .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = accent, modifier = Modifier.size(34.dp))
-            }
+        // three panes of glass, the front one lit
+        Box(Modifier.size(width = 170.dp, height = 120.dp).rise(0), contentAlignment = Alignment.Center) {
+            listOf(-1, 1).forEach { k -> Box(Modifier.offset(x = (k * 34).dp, y = 8.dp).graphicsLayer { rotationZ = k * 11f }.size(72.dp, 84.dp).lit(22.dp, Z.tint(0.035f))) }
+            Box(Modifier.size(84.dp, 96.dp).lit(26.dp, Z.surface2, 0.34f), contentAlignment = Alignment.Center) { Icon(icon, null, tint = LocalAccent.current, modifier = Modifier.size(32.dp)) }
         }
-        Spacer(Modifier.height(Sp.l))
-        Text(title, color = Z.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(body, color = Z.sub, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 360.dp))
+        Spacer(Modifier.height(Sp.xl))
+        Text(title, color = Z.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.rise(1))
+        Spacer(Modifier.height(8.dp))
+        Text(body, color = Z.sub, fontSize = 14.5.sp, lineHeight = 23.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 340.dp).rise(2))
         if (action != null && onAction != null) {
             Spacer(Modifier.height(Sp.xl))
-            PrimaryButton(action, Modifier.widthIn(min = 200.dp)) { onAction() }
+            PrimaryButton(action, Modifier.widthIn(min = 220.dp).rise(3)) { onAction() }
         }
     }
 }
@@ -836,58 +811,18 @@ fun EmptyState(icon: ImageVector, title: String, body: String, action: String? =
 @Composable
 fun TabTitle(title: String, sub: String? = null, trailing: @Composable () -> Unit = {}) {
     val gut = Sp.gutter(LocalPaneWidth.current)
-    Row(Modifier.fillMaxWidth().padding(start = gut, end = gut, top = Sp.l + 4.dp, bottom = Sp.m), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = gut + 4.dp, end = gut, top = Sp.xl, bottom = Sp.l), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Z.text, maxLines = 1)
-            if (sub != null) Text(sub, fontSize = 13.sp, color = Z.sub, maxLines = 2)
+            RevealText(title, fontSize = 34.sp, lineHeight = 48.sp)
+            if (sub != null) Text(sub, fontSize = 14.sp, color = Z.sub, maxLines = 2)
         }
         trailing()
     }
 }
 
-/** Entry to the wallpaper studio: a calm dark card with a small art swatch instead of a full rainbow slab. */
-@Composable
-private fun WallpapersEntry(modifier: Modifier, tall: Boolean, onClick: () -> Unit) {
-    val swatch = Brush.linearGradient(listOf(Color(0xFFEE9B62), Color(0xFF9B59B6), Color(0xFF3B3A8F)))
-    Box(modifier.pressScale(0.98f).clip(RoundedCornerShape(Rad.xl)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.xl)).clickable(onClick = onClick)) {
-        if (tall) {
-            Column(Modifier.fillMaxSize().padding(Sp.l + 2.dp)) {
-                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(Rad.l)).background(swatch), contentAlignment = Alignment.Center) {
-                    Text("09:41", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(Sp.m))
-                Text(tr("Wallpapers", "الخلفيات"), color = Z.text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(tr("Put the clock behind your photo", "حط الساعة ورا صورتك"), color = Z.sub, fontSize = 13.sp, maxLines = 2)
-            }
-        } else {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(Rad.s + 2.dp)).background(swatch), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Wallpaper, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Wallpapers", "الخلفيات"), color = Z.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(tr("Put the clock behind your photo", "حط الساعة ورا صورتك"), color = Z.sub, fontSize = 13.sp, maxLines = 1)
-                }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Z.sub)
-            }
-        }
-    }
-}
 
-@Composable
-private fun FilterPill(text: String, sel: Boolean, icon: ImageVector?, color: Color, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(if (sel) Z.text else Z.tint(0.05f))
-            .border(1.dp, if (sel) Color.Transparent else Z.line, RoundedCornerShape(50))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) { Icon(icon, null, tint = if (sel) Z.bg else color, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) Z.bg else Z.text, maxLines = 1)
-    }
-}
+
+
 
 
 // =============================================================================== grids
@@ -939,15 +874,7 @@ fun StyleGrid(list: List<WidgetStyle>, header: (@Composable () -> Unit)? = null,
     }
 }
 
-@Composable
-private fun SizeFilter(sel: Shape?, onSel: (Shape?) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val opts = listOf<Shape?>(null) + Shape.values().toList()
-        items(opts) { o ->
-            ZChip(o?.let { sizeLabel(it) } ?: tr("All sizes", "كل المقاسات"), sel == o) { onSel(o) }
-        }
-    }
-}
+
 
 @Composable
 fun CategoryScreen(nav: Nav, s: Screen.Category) {
@@ -961,26 +888,59 @@ fun CategoryScreen(nav: Nav, s: Screen.Category) {
         TopBar(collectionTitle(s.key), { nav.back() })
         if (s.key != "free") Segmented(listOf(tr("All", "الكل"), tr("Free", "مجاني"), "Pro"), tier, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { tier = it }
         val shapes = listOf(Shape.XL, Shape.LARGE, Shape.TALL, Shape.WIDE, Shape.BANNER, Shape.SMALL).filter { sh -> base.any { it.shape == sh } }
-        if (shapes.size > 1) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val opts = listOf("" to tr("All sizes", "كل المقاسات")) + shapes.map { it.name to shapeGroupTitle(it) }
-            items(opts) { (k, l) -> FilterPill(l, size == k, null, LocalAccent.current) { size = k } }
-        }
+        val names = mapOf("" to tr("All sizes", "كل المقاسات")) + shapes.associate { it.name to shapeGroupTitle(it) }
+        if (shapes.size > 1) SlidingTabs(names.keys.toList(), size, { names[it].orEmpty() }, Modifier.padding(top = 4.dp)) { size = it }
         if (list.isEmpty()) EmptyState(Icons.Rounded.FilterAltOff, tr("Nothing matches these filters", "مفيش ويدجت بالفلاتر دي"),
             tr("Show every size and tier again.", "رجّع كل المقاسات والأنواع."), tr("Clear filters", "امسح الفلاتر")) { size = ""; tier = 0 }
         StyleGrid(list) { nav.go(Screen.Editor(it.id)) }
     }
 }
 
+/** Saved widgets, hung in the order you choose: "Arrange" turns the page into cards you can pick up and put down. */
 @Composable
 fun FavoritesTab(nav: Nav, onDiscover: () -> Unit = {}) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val ver by Prefs.version.collectAsState()
     touch(ver)
-    val list = collection("saved")
+    val saved = collection("saved")
+    val mine = saved.map { it.id }.toSet()
+    // the order you left them in; new ones come first
+    val order = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    LaunchedEffect(mine) {
+        val kept = (if (order.isEmpty()) Prefs.getString("fav_order").split(",") else order.toList()).filter { it in mine }
+        order.clear(); order.addAll((mine - kept.toSet()).toList() + kept)
+    }
+    var arrange by rememberSaveable { mutableStateOf(false) }
+    val pane = LocalPaneWidth.current; val gut = Sp.gutter(pane)
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val drag = remember(grid) { DragOrder(grid) { a, b -> if (a in order.indices && b in order.indices) { order.add(b, order.removeAt(a)); Haptics.tick(ctx) } } }
+    val byId = saved.associateBy { it.id }
+    // carrying a card to the top or bottom edge scrolls the page under it
+    LaunchedEffect(drag.key) { while (drag.key != null) { val v = drag.edge(); if (v != 0f) { grid.scrollBy(v); drag.drag(androidx.compose.ui.geometry.Offset.Zero) }; androidx.compose.runtime.withFrameNanos { } } }
     Column(Modifier.fillMaxSize()) {
-        TabTitle(tr("Saved", "المفضلة"), if (list.isEmpty()) null else tr("${list.size} widgets you kept", "${list.size} ويدجت محفوظة"))
-        if (list.isEmpty()) EmptyState(Icons.Rounded.FavoriteBorder, tr("No saved widgets yet", "لسه مفيش ويدجت محفوظة"),
-            tr("Tap ♥ in any widget's editor and it will wait for you here.", "اضغط ♥ جوه أي ويدجت وهتلاقيها مستنياك هنا."), tr("Discover widgets", "اكتشف الويدجت"), onDiscover)
-        else StyleGrid(list, adEvery = com.smrh.zujaj.ads.AdPolicy.every(com.smrh.zujaj.ads.AdPolicy.Place.FAVORITES, list.size)) { nav.go(Screen.Editor(it.id)) }
+        TabTitle(tr("Saved", "المفضلة"), if (saved.isEmpty()) null else if (arrange) tr("Hold a card, then move it", "دوس مطوّل على الكارت وحرّكه") else tr("${saved.size} widgets you kept", "${saved.size} ويدجت محفوظة")) {
+            if (saved.size > 1) ZChip(if (arrange) tr("Done", "تمام") else tr("Arrange", "رتّب"), arrange) { arrange = !arrange; if (!arrange) Prefs.setString("fav_order", order.joinToString(",")) }
+        }
+        if (saved.isEmpty()) { EmptyState(Icons.Rounded.FavoriteBorder, tr("No saved widgets yet", "لسه مفيش ويدجت محفوظة"),
+            tr("Tap ♥ in any widget's editor and it will wait for you here.", "اضغط ♥ جوه أي ويدجت وهتلاقيها مستنياك هنا."), tr("Discover widgets", "اكتشف الويدجت"), onDiscover); return@Column }
+        LazyVerticalGrid(GridCells.Fixed(when { pane >= 1200 -> 5; pane >= 840 -> 4; pane >= 600 -> 3; else -> 2 }), Modifier.fillMaxSize().then(if (!arrange) Modifier else Modifier.pointerInput(drag) {
+            detectDragGesturesAfterLongPress(onDragStart = { drag.start(it); Haptics.click(ctx) }, onDrag = { c, d -> c.consume(); drag.drag(d) },
+                onDragEnd = { drag.end(); Haptics.tick(ctx); Prefs.setString("fav_order", order.joinToString(",")) }, onDragCancel = { drag.end() })
+        }), state = grid, userScrollEnabled = drag.key == null, contentPadding = PaddingValues(start = gut, end = gut, bottom = LocalDockSpace.current), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(order.size, key = { "d_" + order[it] }) { i ->
+                val st = byId[order[i]] ?: return@items
+                val up = drag.key == "d_" + st.id
+                val lift by androidx.compose.animation.core.animateFloatAsState(if (up) 1f else 0f, Motion.snappy(), label = "lift")
+                Box(Modifier.then(if (up) Modifier else Modifier.animateItem(placementSpec = androidx.compose.animation.core.tween(320, easing = Motion.settle)))
+                    .zIndex(if (up) 1f else 0f).graphicsLayer {
+                        val s = drag.shift("d_" + st.id); translationX = s.x; translationY = s.y; scaleX = 1f + 0.05f * lift; scaleY = 1f + 0.05f * lift
+                        shadowElevation = 22.dp.toPx() * lift; shape = RoundedCornerShape(26.dp)
+                    }) {
+                    PreviewTile(st, stage = 158.dp, compact = true, showName = !up, held = arrange) { nav.go(Screen.Editor(st.id)) }
+                }
+            }
+            if (!arrange && com.smrh.zujaj.ads.AdPolicy.every(com.smrh.zujaj.ads.AdPolicy.Place.FAVORITES, saved.size) > 0) item(key = "ad", span = { GridItemSpan(maxLineSpan) }) { com.smrh.zujaj.ads.AdBanner(0) }
+        }
     }
 }
 
@@ -994,14 +954,7 @@ fun SearchScreen(nav: Nav) {
     val res = if (q.isBlank()) emptyList() else all.filter { com.smrh.zujaj.catalog.WidgetSearch.matches(it, q) }
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("Search", "بحث"), { nav.back() })
-        OutlinedTextField(
-            q, { q = it }, singleLine = true,
-            placeholder = { Text(tr("Clock, prayer, calendar…", "ساعة، صلاة، تقويم…")) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            shape = RoundedCornerShape(Rad.m),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = LocalAccent.current, unfocusedBorderColor = Z.line),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).focusRequester(focus),
-        )
+        ZField(q, { q = it }, tr("Clock, prayer, calendar…", "ساعة، صلاة، تقويم…"), Icons.Rounded.Search, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).focusRequester(focus))
         if (q.isNotBlank() && res.isEmpty()) EmptyState(Icons.Rounded.SearchOff, tr("No widgets match “$q”", "مفيش نتايج لـ «$q»"), tr("Try a simpler word like clock, prayer or date.", "جرّب كلمة أبسط زي ساعة أو صلاة أو تاريخ."))
         else if (q.isBlank()) {
             // suggestions instead of a blank page
@@ -1032,79 +985,28 @@ fun PickScreen(nav: Nav, s: Screen.Pick) {
             tr("Every design fits this spot — pick one, customise it, then Save.", "كل التصميمات تنفع للمكان ده — اختار واحدة، عدّلها، واضغط حفظ."),
             color = Z.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp),
         )
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { ZChip(tr("All", "الكل"), chip == "all") { chip = "all" } }
-            items(cats) { c -> ZChip(if (Prefs.isArabicUi) c.ar else c.en, chip == c.name) { chip = c.name } }
-        }
+        SlidingTabs(listOf("all") + cats.map { it.name }, chip, { if (it == "all") tr("All", "الكل") else collectionTitle(it) }, Modifier.padding(vertical = 6.dp)) { chip = it }
         StyleGrid(list, ads = false) { st ->
             nav.go(Screen.Editor(st.id, s.widgetId, configure = true))
         }
     }
 }
 
-@Composable
-private fun RoundAction(icon: ImageVector, bg: Color, tint: Color, label: String? = null, onClick: () -> Unit) {
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).background(bg).border(1.dp, Z.line, CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(21.dp)) }
-}
 
 
-/** Shown once: Pro widgets can now be opened for a few days by watching a few ads. */
-@Composable
-private fun AdUnlockIntro(onDismiss: () -> Unit) {
-    val need = com.smrh.zujaj.ads.AdUnlock.needed(); val days = com.smrh.zujaj.ads.AdUnlock.days()
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "ui")
-    val step by t.animateFloat(0f, need + 1.5f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600 + need * 500, easing = androidx.compose.animation.core.LinearEasing)), label = "s")
-    val bob by t.animateFloat(-5f, 5f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200), androidx.compose.animation.core.RepeatMode.Reverse), label = "b")
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val sc by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0.85f, androidx.compose.animation.core.spring(0.55f, 300f), label = "sc")
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(30.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF2B2140), Z.surface))).padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr("NEW", "جديد"), color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 2.sp)
-            Spacer(Modifier.height(14.dp))
-            // lock that opens as the ads fill up
-            val opened = step >= need
-            Box(Modifier.size(84.dp).graphicsLayer { translationY = bob }.clip(CircleShape)
-                .background(Brush.linearGradient(if (opened) listOf(Color(0xFF3DDC97), Color(0xFF1E9E6B)) else listOf(Color(0xFFF6D98B), Color(0xFFB07A2A)))),
-                contentAlignment = Alignment.Center) {
-                Icon(if (opened) Icons.Rounded.LockOpen else Icons.Rounded.Lock, null, tint = Color.White, modifier = Modifier.size(40.dp))
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(need) { i ->
-                    val on = step > i + 0.5f
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Z.tint(0.12f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.PlayArrow, null, tint = if (on) Color(0xFF2B2140) else Color.White.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(tr("Pro widgets — free with ads", "ويدجت البرو ببلاش بالإعلانات"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Text(tr("Open any Pro widget, watch $need short ads and it's yours for $days days. Each widget opens on its own.",
-                "افتح أي ويدجت برو، شوف $need إعلانات قصيرة، وهتبقى بتاعتك لمدة $days أيام بس. كل ويدجت بتتفتح لوحدها."),
-                color = Z.sub, textAlign = TextAlign.Center, fontSize = 14.sp)
-            Spacer(Modifier.height(18.dp))
-            PrimaryButton(tr("Got it", "تمام"), Modifier.fillMaxWidth(), onClick = onDismiss)
-        }
-    }
-}
+
+
 
 /** Home: one of the two matching feature cards (sets, community). Art on top, title and a line below. */
 @Composable
 fun FeatureCard(title: String, sub: String, tint: Color, modifier: Modifier, onClick: () -> Unit, art: @Composable () -> Unit) {
-    Column(modifier.height(176.dp).pressScale(0.98f).clip(RoundedCornerShape(Rad.l))
-        .background(Brush.verticalGradient(listOf(tint.copy(alpha = if (Z.light) 0.16f else 0.22f), Z.surface)))
-        .border(1.dp, Z.line, RoundedCornerShape(Rad.l)).clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(Rad.l))) { art() }
-        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Z.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, fontSize = 12.sp, color = Z.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.height(224.dp).pressScale(0.975f).lit(Rad.l).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(Rad.l)).drawBehind {
+            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.20f), Color.Transparent), radius = size.width * 0.6f), size.width * 0.6f)
+        }) { art() }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Z.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontSize = 13.sp, color = Z.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1113,12 +1015,10 @@ fun FeatureCard(title: String, sub: String, tint: Color, modifier: Modifier, onC
 @Composable
 private fun StarterCard(list: List<WidgetStyle>, gut: androidx.compose.ui.unit.Dp, nav: Nav, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val accent = LocalAccent.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = Sp.s).clip(RoundedCornerShape(Rad.xl))
-        .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.2f), Z.surface))).border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(Rad.xl)).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = Sp.s).lit(Rad.xl, Z.surface, 0.26f).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Start here", "ابدأ من هنا"), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Z.text)
+                Text(tr("Start here", "ابدأ من هنا"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Z.text)
                 Text(tr("A clock, prayer times and the date — the three most people start with", "ساعة ومواقيت الصلاة والتاريخ — التلاتة اللي أغلب الناس بتبدأ بيهم"), fontSize = 13.sp, color = Z.sub)
             }
             IconButton(onClick = { Prefs.setString("starter_done", "1"); onClose() }) { Icon(Icons.Rounded.Close, tr("Hide", "إخفاء"), tint = Z.sub) }
@@ -1177,14 +1077,7 @@ private fun PromoHost(nav: Nav) {
 private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, onSubscribe: () -> Unit) {
     var gone by remember { mutableStateOf(false) }
     androidx.compose.animation.AnimatedVisibility(!gone, exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp).clip(RoundedCornerShape(Rad.l))
-            .background(Brush.linearGradient(listOf(Color(0xFF2A2140), Color(0xFF3A2A1A))))
-            .border(1.dp, Z.pro.copy(alpha = 0.45f), RoundedCornerShape(Rad.l))) {
-            // a soft gold glow in the corner
-            Box(Modifier.matchParentSize().drawBehind {
-                val r = size.height * 1.4f
-                drawCircle(Brush.radialGradient(listOf(Color(0xFFE7B75F).copy(alpha = 0.22f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, 0f), radius = r), radius = r, center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, 0f))
-            })
+        Box(Modifier.fillMaxWidth().padding(horizontal = gut, vertical = 6.dp).lit(Rad.l, Z.surface, 0.26f)) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Z.pro.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -1207,44 +1100,36 @@ private fun MergedBanner(gut: androidx.compose.ui.unit.Dp, onClose: () -> Unit, 
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(50))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFE7B75F), Color(0xFFF2D28C))))
-                    .clickable(onClick = onSubscribe), contentAlignment = Alignment.Center) {
-                    Text(tr("Subscribe now", "اشترك الآن"), color = Color(0xFF1A140A), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
+                PrimaryButton(tr("Subscribe now", "اشترك الآن"), Modifier.fillMaxWidth(), onClick = onSubscribe)
             }
         }
     }
 }
 
 
-/** "Come back 7 days in a row" — days so far, or the gift's time left. */
+/** "Come back 7 days in a row" — days so far, or the gift's time left. One slim line of the page, not a banner. */
 @Composable
 private fun StreakCard(gut: androidx.compose.ui.unit.Dp) {
     val gift = com.smrh.zujaj.data.StreakGift
     val on = gift.active(); val n = gift.streak()
     val accent = LocalAccent.current
-    Row(Modifier.padding(horizontal = gut, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x33FF7A2F), Color(0x14FFD166))))
-        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x33FF7A2F)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color(0xFFFF8A4C), modifier = Modifier.size(24.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            if (on) {
-                val h = ((gift.until() - System.currentTimeMillis()) / 3600_000L).coerceAtLeast(0)
-                Text(tr("Pro is open for you", "البرو مفتوح ليك"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
-                Text(tr("Every Pro widget, $h more hours", "كل ويدجت البرو، فاضل ${h} ساعة"), fontSize = 12.sp, color = Z.sub)
-            } else {
-                Text(tr("Day $n of ${gift.GOAL}", "يوم ${n} من ${gift.GOAL}"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
-                Text(tr("Open Zujaj 7 days in a row → all Pro widgets free for 24 h", "افتح زجاج ٧ أيام ورا بعض ← كل ويدجت البرو ببلاش ٢٤ ساعة"), fontSize = 12.sp, lineHeight = 18.sp, color = Z.sub)
-                // one bar per day, under the words so they never run into each other
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(gift.GOAL) { i -> Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (i < n) Color(0xFFFF7A2F) else Z.tint(0.14f))) }
-                }
+    Column(Modifier.padding(horizontal = gut, vertical = Sp.s).fillMaxWidth().lit(Rad.l).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.LocalFireDepartment, null, tint = accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            if (on) Text(tr("Pro is open for you", "البرو مفتوح ليك"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Z.text, modifier = Modifier.weight(1f))
+            else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Day ", "يوم "), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Z.text)
+                RollingNumber("$n", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr(" of ${gift.GOAL}", " من ${gift.GOAL}"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Z.text)
+            }
+            if (!on) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(gift.GOAL) { i -> Box(Modifier.width(if (i == n - 1) 18.dp else 8.dp).height(8.dp).clip(CircleShape).background(if (i < n) accent else Z.tint(0.12f))) }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        val h = ((gift.until() - System.currentTimeMillis()) / 3600_000L).coerceAtLeast(0)
+        Text(if (on) tr("Every Pro widget, $h more hours", "كل ويدجت البرو، فاضل ${h} ساعة") else tr("Open Zujaj 7 days in a row and every Pro widget is free for 24 hours", "افتح زجاج ٧ أيام ورا بعض، وكل ويدجت البرو تبقى ببلاش ٢٤ ساعة"),
+            fontSize = 13.sp, lineHeight = 20.sp, color = Z.sub)
     }
 }

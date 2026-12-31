@@ -83,9 +83,9 @@ fun OnboardingScreen() {
                 fun orb(c: Color, al: Float, x: Float, y: Float, r: Float) =
                     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = al), Color.Transparent), Offset(x, y), r), r, Offset(x, y))
                 val k = if (Z.light) 0.55f else 1f
-                orb(accent, 0.35f * k, size.width * (0.2f + 0.1f * sin(a)), size.height * (0.18f + 0.04f * sin(a * 2)), size.width * 0.9f)
-                orb(Color(0xFF6C5CE7), 0.30f * k, size.width * (0.9f + 0.08f * sin(a + 2)), size.height * 0.55f, size.width * 0.8f)
-                orb(Color(0xFF13B5A8), 0.18f * k, size.width * 0.3f, size.height * (0.95f + 0.03f * sin(a + 4)), size.width * 0.8f)
+                orb(accent, 0.20f * k, size.width * (0.2f + 0.1f * sin(a)), size.height * (0.18f + 0.04f * sin(a * 2)), size.width * 0.9f)
+                orb(Color(0xFFFFF1DC), 0.07f * k, size.width * (0.9f + 0.08f * sin(a + 2)), size.height * 0.55f, size.width * 0.8f)
+                orb(accent, 0.07f * k, size.width * 0.3f, size.height * (0.95f + 0.03f * sin(a + 4)), size.width * 0.8f)
             }
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.End) {
@@ -104,7 +104,7 @@ fun OnboardingScreen() {
                 Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.Center) {
                     repeat(3) { i ->
                         val on = pager.currentPage == i
-                        val w by animateDpAsState(if (on) 26.dp else 8.dp, spring(0.6f, 400f), label = "d")
+                        val w by animateDpAsState(if (on) 26.dp else 8.dp, Motion.snappy(), label = "d")
                         val c by animateColorAsState(if (on) accent else Z.tint(0.25f), label = "c")
                         Box(Modifier.padding(horizontal = 4.dp).height(8.dp).width(w).clip(RoundedCornerShape(50)).background(c))
                     }
@@ -142,10 +142,10 @@ private fun WelcomePage(phase: Float) {
         // glowing glass logo with a spinning rim
         Box(Modifier.size(150.dp).graphicsLayer { scaleX = 0.7f + 0.3f * inA; scaleY = 0.7f + 0.3f * inA; alpha = inA }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.55f * pulse), Color.Transparent)), size.minDimension * 0.75f)
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.30f * pulse), Color.Transparent)), size.minDimension * 0.75f)
                 rotate(phase * 360f) {
-                    drawCircle(Brush.sweepGradient(listOf(accent, Color(0xFF8B7CFF), Color(0xFF3DD9B4), accent)), size.minDimension * 0.36f,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
+                    drawCircle(Brush.sweepGradient(listOf(accent, Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent, accent)), size.minDimension * 0.42f,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 }
             }
             // the real app logo
@@ -156,8 +156,7 @@ private fun WelcomePage(phase: Float) {
             }
         }
         Spacer(Modifier.height(26.dp))
-        Text(tr("Welcome to Zujaj", "أهلاً بيك في زجاج"), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Z.text, textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer { alpha = inA; translationY = (1 - inA) * 30f })
+        RevealText(tr("Welcome to Zujaj", "أهلاً بيك في زجاج"), fontSize = 34.sp, lineHeight = 50.sp, delay = 250)
         Spacer(Modifier.height(10.dp))
         Text(tr("Widgets and wallpapers with an artistic touch — made to look like you.", "ويدجت وخلفيات بلمسة فنية، معمولة على ذوقك انت."),
             fontSize = 15.sp, color = Z.sub, textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = inA })
@@ -166,8 +165,7 @@ private fun WelcomePage(phase: Float) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             picks.forEachIndexed { i, st ->
                 val y = sin((phase * 2 * PI + i * 2.1).toFloat()) * 8f
-                Box(Modifier.weight(1f).graphicsLayer { translationY = y; alpha = inA; rotationZ = (i - 1) * 4f }.clip(RoundedCornerShape(18.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF1C1C24), Color(0xFF111117)))).padding(6.dp)) {
+                Box(Modifier.weight(1f).graphicsLayer { translationY = y; alpha = inA; rotationZ = (i - 1) * 4f }.lit(22.dp, Color(0xFF19191B), 0.24f).padding(8.dp)) {
                     WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 1.4f)
                 }
             }
@@ -181,7 +179,7 @@ private fun LookPage() {
     val ctx = LocalContext.current
     val accent = LocalAccent.current
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(tr("Make it yours", "خليه على ذوقك"), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Z.text)
+        Text(tr("Make it yours", "خليه على ذوقك"), fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = Z.text)
         Spacer(Modifier.height(8.dp))
         Text(tr("You can change this any time in Settings.", "تقدر تغيّر ده في أي وقت من الإعدادات."), fontSize = 14.sp, color = Z.sub)
         Spacer(Modifier.height(26.dp))
@@ -203,14 +201,14 @@ private fun LookPage() {
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         // tiny phone mock in that look
                         val dark = true
-                        Box(Modifier.size(52.dp, 84.dp).clip(RoundedCornerShape(12.dp)).background(if (m == 3) Color(0xFF000000) else Color(0xFF0B0B12))
+                        Box(Modifier.size(52.dp, 84.dp).clip(RoundedCornerShape(12.dp)).background(if (m == 3) Color(0xFF000000) else Color(0xFF141416))
                             .border(1.dp, Z.line, RoundedCornerShape(12.dp)).padding(7.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(5.dp)).background(accent))
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    repeat(2) { Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(5.dp)).background(if (dark) Color(0xFF22222C) else Color.White)) }
+                                    repeat(2) { Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(5.dp)).background(if (dark) Color(0xFF2C2C30) else Color.White)) }
                                 }
-                                Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(4.dp)).background(if (dark) Color(0xFF22222C) else Color.White))
+                                Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(4.dp)).background(if (dark) Color(0xFF2C2C30) else Color.White))
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -252,7 +250,7 @@ private fun kindName(k: String) = when (k) { "prayer" -> tr("Prayer times", "م�
 private fun StepsPage(active: Boolean) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
-        Text(tr("What do you want on your screen?", "عايز إيه على شاشتك؟"), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Z.text, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Text(tr("What do you want on your screen?", "عايز إيه على شاشتك؟"), fontSize = 30.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, color = Z.text, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(tr("Pick one — we'll put it on your home screen now.", "اختار واحدة — وهنحطهالك على الشاشة دلوقتي."), fontSize = 14.sp, color = Z.sub, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Spacer(Modifier.height(20.dp))

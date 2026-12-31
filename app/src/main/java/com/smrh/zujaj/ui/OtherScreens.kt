@@ -167,14 +167,15 @@ fun MyWidgetsTab(nav: Nav, onDiscover: () -> Unit = {}) {
                 val id = ids[i]
                 val cfg = Prefs.widgetConfig(id) ?: return@items
                 val st = Catalog.byId(cfg.styleId) ?: return@items
-                Column(Modifier.clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l))
+                Column(Modifier.animateItem(placementSpec = androidx.compose.animation.core.tween(360, easing = Motion.settle)).pressScale(0.98f).lit(Rad.xl)
                     .clickable { nav.go(Screen.Editor(st.id, id)) }) {
-                    Box(Modifier.fillMaxWidth().height(190.dp).padding(8.dp).clip(RoundedCornerShape(Rad.m)).background(Backdrops.brush(i)), contentAlignment = Alignment.Center) {
+                    // the outer corner is the inner corner plus the gap between them
+                    Box(Modifier.fillMaxWidth().height(206.dp).padding(8.dp).inset(Rad.xl - 8.dp).background(Backdrops.brush(i)), contentAlignment = Alignment.Center) {
                         WidgetPreview(cfg, (if (st.shape == com.smrh.zujaj.catalog.Shape.SMALL) Modifier.width(140.dp) else Modifier.fillMaxWidth()).padding(14.dp))
                     }
-                    Row(Modifier.fillMaxWidth().padding(start = Sp.l, end = Sp.s, top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = Sp.s, top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(st.name(Prefs.isArabicUi), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(st.name(Prefs.isArabicUi), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             val lock = remember(id) { WidgetUpdater.isKeyguard(ctx, id) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (lock) Icons.Rounded.Lock else Icons.Rounded.Home, null, tint = Z.sub, modifier = Modifier.size(14.dp))
@@ -246,19 +247,20 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
     val gut = Sp.gutter(pane)
     val proStrip: @Composable () -> Unit = {
         val isPro = Prefs.isPro
-        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l).clip(RoundedCornerShape(Rad.l))
-            .background(Z.pro.copy(alpha = if (isPro) 0.08f else 0.12f))
-            .border(1.dp, Z.pro.copy(alpha = 0.35f), RoundedCornerShape(Rad.l))
-            .clickable { nav.go(Screen.Paywall) }.padding(horizontal = Sp.l, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.WorkspacePremium, null, tint = Z.pro, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(14.dp))
+        // a membership card: warm metal for members, dark glass with a gold edge for everyone else
+        val ink = if (isPro) Color(0xFF231A0B) else Z.text
+        Row(Modifier.fillMaxWidth().padding(horizontal = Sp.l).pressScale(0.98f).clip(RoundedCornerShape(Rad.l))
+            .background(Brush.linearGradient(if (isPro) listOf(Color(0xFFF1DBB0), Color(0xFFD8B273), Color(0xFFB98B4A)) else listOf(Color(0xFF2A241B), Color(0xFF17161A), Color(0xFF1D1A17))))
+            .sheen().border(1.dp, Brush.verticalGradient(listOf(Z.pro.copy(alpha = 0.6f), Z.pro.copy(alpha = 0.14f))), RoundedCornerShape(Rad.l))
+            .clickable { nav.go(Screen.Paywall) }.padding(horizontal = 20.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (isPro) tr("You're a Pro member", "إنت مشترك برو") else tr("Zujaj Pro", "زجاج برو"), color = Z.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (isPro) tr("You're a Pro member", "إنت مشترك برو") else tr("Zujaj Pro", "زجاج برو"), color = ink, fontSize = 19.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (isPro) tr("Every widget is yours — thank you!", "كل الويدجت بتاعتك — شكراً ليك!") else tr("All widgets, no ads, every new design", "كل الويدجت، من غير إعلانات، وكل تصميم جديد"),
-                    color = Z.sub, fontSize = 13.sp)
+                    color = ink.copy(alpha = 0.68f), fontSize = 13.5.sp, lineHeight = 21.sp)
             }
-            if (!isPro) Text(tr("See plans", "شوف الخطط"), modifier = Modifier.padding(start = 12.dp), color = Z.pro, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Z.sub)
+            Spacer(Modifier.width(Sp.m))
+            if (!isPro) Text(tr("See plans", "شوف الخطط"), modifier = Modifier.clip(RoundedCornerShape(50)).background(Z.pro).padding(horizontal = 14.dp, vertical = 8.dp), color = Color(0xFF231A0B), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+            else Icon(Icons.Rounded.WorkspacePremium, null, tint = ink, modifier = Modifier.size(30.dp))
         }
     }
     val index = remember { SettingsIndex() }
@@ -267,12 +269,12 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         if (!asTab) TopBar("", { nav.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = (gut - Sp.l).coerceAtLeast(0.dp))) {
-            Text(tr("Settings", "الإعدادات"), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = Sp.l + 4.dp, end = Sp.l, top = if (asTab) Sp.l + 4.dp else 0.dp, bottom = Sp.m))
+            RevealText(tr("Settings", "الإعدادات"), modifier = Modifier.padding(start = Sp.l + 4.dp, end = Sp.l, top = if (asTab) Sp.xl else 0.dp, bottom = Sp.l), lineHeight = 48.sp)
             // search: type a word, tap a result, the page scrolls to its group
             Box(Modifier.padding(start = Sp.l, end = Sp.l, bottom = Sp.m)) { ZField(q, { q = it }, tr("Search settings", "ابحث في الإعدادات"), Icons.Rounded.Search) }
             if (q.isNotBlank()) {
                 val hits = index.labels.flatMap { (sec, ls) -> ls.filter { it.contains(q.trim(), ignoreCase = true) || sec.contains(q.trim(), true) }.map { it to sec } }.take(8)
-                Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l).clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l))) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l).lit(Rad.l)) {
                     if (hits.isEmpty()) Text(tr("Nothing found", "مفيش نتايج"), color = Z.sub, modifier = Modifier.padding(16.dp))
                     hits.forEachIndexed { i, (label, sec) ->
                         if (i > 0) Divider()
@@ -453,9 +455,7 @@ fun SettingsScreen(nav: Nav, asTab: Boolean = false) {
             showLoc = false; perm.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
         }
         Spacer(Modifier.height(8.dp))
-        androidx.compose.material3.OutlinedButton(onClick = { showLoc = false; showCity = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(50)) {
-            Text(tr("Choose a city", "اختار مدينة"), color = Z.text)
-        }
+        QuietButton(tr("Choose a city", "اختار مدينة"), Modifier.fillMaxWidth()) { showLoc = false; showCity = true }
     }
     if (showHealth) ZDialog(Icons.Rounded.BatteryChargingFull, tr("Keep widgets up to date", "خلّي الويدجت محدّثة"),
         tr("Some phones pause apps to save battery. These keep clocks and prayer times on time.", "بعض التليفونات بتوقف التطبيقات عشان توفر بطارية. دول بيخلّوا الساعة والمواقيت مظبوطة."),
@@ -519,23 +519,22 @@ fun PaywallScreen(nav: Nav) {
 
     val intro: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.size(60.dp).clip(RoundedCornerShape(Rad.l)).background(Brush.linearGradient(listOf(Color(0xFFF6D98B), Color(0xFFC8902E)))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.WorkspacePremium, null, tint = Color(0xFF2A1C05), modifier = Modifier.size(32.dp))
-            }
+            PaywallStage(Modifier.fillMaxWidth().height(if (split) 300.dp else 206.dp))
             Spacer(Modifier.height(Sp.l))
-            Text(tr("Zujaj Pro", "زجاج برو"), fontSize = if (split) 34.sp else 28.sp, fontWeight = FontWeight.ExtraBold, color = Z.text)
-            Text(tr("Widgets and wallpapers in one subscription, no ads.", "الويدجت والخلفيات في اشتراك واحد، ومن غير إعلانات."), color = Z.sub, fontSize = 15.sp, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Sp.xl))
-            // benefits as a checklist with one supporting line each: scannable, no card-in-card
-            benefits.forEach { (icon, t, sub) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(Rad.s)).background(Z.pro.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = Z.pro, modifier = Modifier.size(21.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
+            RevealText(tr("Everything, unlocked", "كل حاجة مفتوحة ليك"), fontSize = if (split) 38.sp else 32.sp, lineHeight = if (split) 54.sp else 46.sp, maxLines = 2, delay = 150)
+            Text(tr("Widgets and wallpapers in one subscription, no ads.", "الويدجت والخلفيات في اشتراك واحد، ومن غير إعلانات."), color = Z.sub, fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.fillMaxWidth())
+        }
+    }
+    val perks: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth()) {
+            // a quiet list: a gold tick of light, what you get, and one line under it
+            benefits.forEachIndexed { n, (icon, t, sub) ->
+                Row(Modifier.fillMaxWidth().rise(n + 1).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, tint = Z.pro, modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.width(18.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
-                        Text(sub, color = Z.sub, fontSize = 13.sp, lineHeight = 17.sp)
+                        Text(t, fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, color = Z.text)
+                        Text(sub, color = Z.sub, fontSize = 13.5.sp, lineHeight = 20.sp)
                     }
                 }
             }
@@ -551,10 +550,10 @@ fun PaywallScreen(nav: Nav) {
             Plan.LIFETIME -> tr("Lifetime", "مدى الحياة") to tr("One payment, yours forever", "تدفع مرة واحدة وتبقى ليك")
         }
         val on = sel == plan
-        val ring by androidx.compose.animation.animateColorAsState(if (on) accent else Z.line, Motion.color(), label = "ring")
+        val ring by androidx.compose.animation.animateColorAsState(if (on) accent.copy(alpha = 0.55f) else Z.line, Motion.color(), label = "ring")
         val fill by androidx.compose.animation.animateColorAsState(if (on) accent.copy(alpha = 0.09f) else Z.surface, Motion.color(), label = "fill")
-        Row(mod.heightIn(min = 72.dp).clip(RoundedCornerShape(Rad.l)).background(fill)
-            .border(if (on) 2.dp else 1.dp, ring, RoundedCornerShape(Rad.l))
+        Row(mod.pressScale(0.98f).heightIn(min = 78.dp).then(if (on) Modifier.beam(Rad.l, accent) else Modifier).clip(RoundedCornerShape(Rad.l)).background(fill)
+            .border(1.dp, ring, RoundedCornerShape(Rad.l))
             .clickable { Haptics.tick(ctx); sel = plan }.padding(horizontal = Sp.l, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(22.dp).clip(CircleShape).border(2.dp, if (on) accent else Z.sub, CircleShape), contentAlignment = Alignment.Center) {
@@ -577,7 +576,7 @@ fun PaywallScreen(nav: Nav) {
                 Text(sub, color = Z.sub, fontSize = 12.5.sp)
             }
             // price straight from Google Play (localised); a dash while the store is loading
-            Text(p?.price ?: "—", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Z.text)
+            Text(p?.price ?: "—", fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Z.text)
         }
     }
 
@@ -593,7 +592,7 @@ fun PaywallScreen(nav: Nav) {
                     }
                 }
             } else {
-                Text(tr("Choose your plan", "اختار خطتك"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text, modifier = Modifier.padding(bottom = 2.dp))
+                Text(tr("Choose your plan", "اختار خطتك"), fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Z.text, modifier = Modifier.padding(bottom = 2.dp))
                 listOf(Plan.YEARLY, Plan.MONTHLY, Plan.LIFETIME).forEach { PlanCard(it, Modifier.fillMaxWidth()) }
             }
         }
@@ -622,13 +621,13 @@ fun PaywallScreen(nav: Nav) {
 
     Box(Modifier.fillMaxSize()) {
         // a quiet gold wash behind the header — the only decoration on the page
-        Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(listOf(Z.pro.copy(alpha = 0.14f), Color.Transparent))))
+        Box(Modifier.fillMaxWidth().height(420.dp).background(Brush.verticalGradient(listOf(Z.pro.copy(alpha = 0.10f), Color.Transparent))))
         Column(Modifier.fillMaxSize()) {
             TopBar("", { nav.back() })
             if (split) {
                 // tablets / unfolded: the pitch on one side, the decision on the other — nothing to scroll past
                 Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Sp.gutter(pane)), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Sp.l)) { intro() }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Sp.l)) { intro(); Spacer(Modifier.height(Sp.xl)); perks() }
                     Column(Modifier.weight(1f).widthIn(max = 520.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = Sp.l, bottom = Sp.l)) {
                         plans(); Spacer(Modifier.height(Sp.xl)); actions()
                     }
@@ -638,16 +637,37 @@ fun PaywallScreen(nav: Nav) {
                 // under the plans instead of pinned to a far-away bottom edge
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = Sp.xl)) {
-                        intro(); Spacer(Modifier.height(Sp.xl)); plans(); Spacer(Modifier.height(Sp.xl)); actions(); Spacer(Modifier.height(Sp.l))
+                        intro(); Spacer(Modifier.height(Sp.xl)); plans(); Spacer(Modifier.height(Sp.xl)); actions(); Spacer(Modifier.height(Sp.xl)); perks(); Spacer(Modifier.height(Sp.l))
                     }
                 }
             } else {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                    intro(); Spacer(Modifier.height(Sp.l)); plans(); Spacer(Modifier.height(Sp.l))
+                    intro(); Spacer(Modifier.height(Sp.xl)); plans(); Spacer(Modifier.height(Sp.xl)); perks(); Spacer(Modifier.height(Sp.xl))
                 }
                 // sticky actions + disclosure
-                Column(Modifier.fillMaxWidth().background(Z.bg.copy(alpha = 0.97f)).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) { actions() }
+                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, 0.14f to Z.bg.copy(alpha = 0.96f), 1f to Z.bg)).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) { actions() }
             }
+        }
+    }
+}
+
+/** What the subscription is: five Pro designs in the app's own light, drifting at different depths. */
+@Composable
+private fun PaywallStage(modifier: Modifier) {
+    val still = Motion.reduced || com.smrh.zujaj.security.Guard.isTest
+    val t = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "pw").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14_000, easing = androidx.compose.animation.core.LinearEasing)), label = "p")
+    // where each hangs (fraction of the stage), its width, its lean and how near it is
+    val spots = listOf(floatArrayOf(-0.32f, -0.20f, 0.34f, -9f, 0.5f), floatArrayOf(0.34f, -0.24f, 0.32f, 8f, 0.45f), floatArrayOf(-0.30f, 0.28f, 0.40f, 6f, 0.7f), floatArrayOf(0.33f, 0.27f, 0.36f, -7f, 0.75f), floatArrayOf(0f, 0f, 0.62f, 0f, 1f))
+    val picks = remember { listOf("clock_neon", "sig_beads", "calli_lawn", "event_ring", "prayer_hub").mapNotNull { Catalog.byId(it) } }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val w = minOf(maxWidth, 460.dp); val h = maxHeight
+        picks.forEachIndexed { i, st ->
+            val s = spots[i]
+            Box(Modifier.width(w * (if (st.shape == com.smrh.zujaj.catalog.Shape.SMALL) s[2] * 0.82f else s[2])).graphicsLayer {
+                val a = ((t?.value ?: 0f) + i * 0.21f) * 2 * Math.PI.toFloat()
+                translationX = w.toPx() * s[0]; translationY = h.toPx() * s[1] + kotlin.math.sin(a) * 5.dp.toPx() * s[4]; rotationZ = s[3] + kotlin.math.cos(a) * 1.2f; alpha = 0.35f + 0.65f * s[4] * s[4]
+            }.rise(i)) { WidgetPreview(st.defaultConfig(), Modifier.fillMaxWidth(), density = 2f) }
         }
     }
 }
@@ -670,18 +690,18 @@ fun TutorialScreen(nav: Nav) {
             )
             // a numbered path with a thin connecting line — reads as steps, not as eight identical cards
             steps.forEachIndexed { i, (t, d) ->
-                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(horizontal = 6.dp)) {
+                Row(Modifier.fillMaxWidth().rise(i).height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(horizontal = 6.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(if (i < 3) LocalAccent.current else Z.tint(0.08f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(34.dp).lit(17.dp, if (i < 3) LocalAccent.current else Z.surface2, 0.24f), contentAlignment = Alignment.Center) {
                             Text("${i + 1}", color = if (i < 3) Color(0xFF14110A) else Z.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
-                        if (i < steps.lastIndex) Box(Modifier.width(2.dp).weight(1f).background(Z.tint(0.08f)))
+                        if (i < steps.lastIndex) Box(Modifier.width(1.dp).weight(1f).background(Z.tint(0.08f)))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.padding(bottom = 22.dp, top = 3.dp)) {
-                        Text(t, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Z.text)
+                        Text(t, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Z.text)
                         Spacer(Modifier.height(3.dp))
-                        Text(d, color = Z.sub, fontSize = 14.sp, lineHeight = 20.sp)
+                        Text(d, color = Z.sub, fontSize = 14.5.sp, lineHeight = 23.sp)
                     }
                 }
             }
@@ -723,7 +743,7 @@ fun AboutScreen(nav: Nav) {
                 modifier = Modifier.clickable { runCatching { uri.openUri(if (Prefs.isArabicUi) "https://zujaj.pages.dev/privacy.html" else "https://zujaj.pages.dev/privacy-en.html") } }.padding(vertical = 6.dp))
             Spacer(Modifier.height(18.dp))
             Text(tr("Credits", "الحقوق"), style = MaterialTheme.typography.titleMedium)
-            Text("• Weather data: MET Norway (api.met.no), CC BY 4.0\n• Prayer times: Adhan library (MIT)\n• Fonts: Manrope, Cairo, Playfair Display, Bodoni Moda, Big Shoulders, Oswald, Cormorant, Amiri, Aref Ruqaa, Reem Kufi, Rakkas — SIL Open Font License\n• Designed & built by SMRH", color = Z.sub)
+            Text("• Weather data: MET Norway (api.met.no), CC BY 4.0\n• Prayer times: Adhan library (MIT)\n• Fonts: IBM Plex Sans Arabic, Manrope, Cairo, Playfair Display, Bodoni Moda, Big Shoulders, Oswald, Cormorant, Amiri, Aref Ruqaa, Reem Kufi, Rakkas — SIL Open Font License\n• Designed & built by SMRH", color = Z.sub)
         }
     }
 }
@@ -933,7 +953,7 @@ fun AdminGateDialog(onDismiss: () -> Unit, onOk: () -> Unit) {
                 Text(tr("Save password on this phone", "احفظ كلمة المرور على التليفون ده"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr("Opens straight away next time", "المرة الجاية هتفتح على طول"), fontSize = 13.sp, color = Z.sub)
             }
-            androidx.compose.material3.Switch(keep, { keep = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
+            Toggle(keep) { keep = it }
         }
         Spacer(Modifier.height(16.dp))
         PrimaryButton(if (busy) "…" else if (step == 2) tr("Verify", "تأكيد") else tr("Continue", "متابعة"), Modifier.fillMaxWidth()) { next() }
@@ -966,7 +986,7 @@ fun RedeemDialog(onDismiss: () -> Unit) {
     LaunchedEffect(success) { if (success != null) { kotlinx.coroutines.delay(2800); onDismiss() } }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Box(
-            Modifier.clip(RoundedCornerShape(30.dp)).background(Z.surface).background(Brush.verticalGradient(listOf(Z.pro.copy(alpha = 0.16f), Color.Transparent), 0f, 500f)).border(1.dp, Z.line, RoundedCornerShape(30.dp)),
+            Modifier.lit(Rad.xl, Z.surface, 0.26f).background(Brush.verticalGradient(listOf(Z.pro.copy(alpha = 0.12f), Color.Transparent), 0f, 500f)),
         ) {
             androidx.compose.animation.AnimatedContent(success, transitionSpec = {
                 (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300)) + androidx.compose.animation.scaleIn(initialScale = 0.9f))

@@ -1,0 +1,42 @@
+package check
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import com.smrh.zujaj.data.Prefs
+import com.smrh.zujaj.ui.IosApp
+import com.smrh.zujaj.ui.IosRoot
+import kotlinx.coroutines.Dispatchers
+import java.io.File
+
+/** Touches the app and keeps pictures of what moves: the dock's drop of glass, and picking a saved card up and putting it down. */
+fun main(a: Array<String>) {
+    val out = File(a[0]).apply { mkdirs() }
+    zcompat.assetRoot = File("../../zassets"); zcompat.Storage.root = "/tmp/zstore"; zcompat.Host.testing = true
+    zcompat.Host.density = 2f; zcompat.Host.widthPx = 786; zcompat.Host.heightPx = 1704
+    com.smrh.zujaj.billing.StoreLink.trialBuild = true
+    Prefs.init(zcompat.Host.context); Prefs.appLanguage = "ar"
+    listOf("onboarded", "loc_asked", "starter_done", "merged_seen").forEach { Prefs.setString(it, "1") }
+    Prefs.favorites = setOf("clock_neon", "prayer_hub", "calli_lawn", "event_ring", "w_today_tomorrow", "sig_beads"); Prefs.setString("fav_order", "")
+    val ui = { f: () -> Unit -> javax.swing.SwingUtilities.invokeAndWait { f() } }
+    com.smrh.zujaj.ui.homeStartTab = 4
+    ui { IosApp.start(); IosApp.nav.reset(com.smrh.zujaj.ui.Screen.Home) }
+    lateinit var s: ImageComposeScene; var t = 0L
+    ui { s = ImageComposeScene(786, 1704, Density(2f), Dispatchers.Main) { CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides MOwner) { IosRoot() } } }
+    fun run(ms: Int) { repeat(ms / 16) { ui { s.render(t) }; t += 16_000_000L; Thread.sleep(16) } }
+    fun shot(n: String) = ui { File(out, "$n.jpg").writeBytes(s.render(t).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 88)!!.bytes) }
+    fun ev(k: PointerEventType, x: Float, y: Float) = ui { s.sendPointerEvent(k, Offset(x, y), timeMillis = t / 1_000_000, type = androidx.compose.ui.input.pointer.PointerType.Touch) }
+    fun tap(x: Float, y: Float) { ev(PointerEventType.Press, x, y); run(48); ev(PointerEventType.Release, x, y) }
+    run(2500); shot("a0_settings")
+    // dock: saved is the middle one
+    ev(PointerEventType.Press, 393f, 1618f); run(48); ev(PointerEventType.Release, 393f, 1618f); run(64); shot("a1_dock_moving"); run(1800); shot("a2_saved")
+    println("before: " + Prefs.getString("fav_order"))
+    tap(80f, 120f); run(500); shot("b0_arrange")
+    ev(PointerEventType.Press, 590f, 380f); run(1100); ev(PointerEventType.Move, 560f, 420f); run(100); ev(PointerEventType.Move, 480f, 560f); run(100); ev(PointerEventType.Move, 330f, 700f); run(120); shot("b1_dragging")
+    ev(PointerEventType.Move, 200f, 800f); run(600); shot("b2_over"); ev(PointerEventType.Release, 200f, 800f); run(600); shot("b3_dropped")
+    println("after: " + Prefs.getString("fav_order"))
+    kotlin.system.exitProcess(0)
+}
+private object MOwner : androidx.lifecycle.LifecycleOwner { private val r = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }; override val lifecycle: androidx.lifecycle.Lifecycle get() = r }

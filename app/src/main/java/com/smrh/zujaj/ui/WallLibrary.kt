@@ -357,13 +357,11 @@ fun WallLibraryTab(nav: Nav) {
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Wallpapers", "خلفيات"), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Z.text)
+                RevealText(tr("Wallpapers", "خلفيات"), lineHeight = 48.sp, modifier = Modifier.padding(start = 4.dp, top = Sp.s))
                 // the old "clock behind your photo" studio lives here now
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.l))
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(LocalAccent.current.copy(alpha = 0.32f), LocalAccent.current.copy(alpha = 0.12f), Z.surface)))
-                    .border(1.dp, Z.line, RoundedCornerShape(Rad.l)).clickable { nav.go(Screen.Wallpapers) }.padding(14.dp),
+                Row(Modifier.fillMaxWidth().pressScale(0.98f).lit(Rad.l, Z.surface, 0.26f).clickable { nav.go(Screen.Wallpapers) }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AddPhotoAlternate, null, tint = Z.text, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
+                    Box(Modifier.size(52.dp).lit(16.dp, LocalAccent.current, 0.5f), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AddPhotoAlternate, null, tint = Color(0xFF17120A), modifier = Modifier.size(26.dp)) }; Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(tr("Your photo + widgets", "صورتك + ويدجت"), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Z.text)
                         Text(tr("Put a clock behind your photo, add widgets, and your saved designs", "حط الساعة ورا صورتك وضيف ويدجت، وتصميماتك المحفوظة"), fontSize = 13.sp, color = Z.sub)
@@ -374,21 +372,11 @@ fun WallLibraryTab(nav: Nav) {
                 Segmented(listOf(tr("Home", "الرئيسية"), tr("Depth", "عمق"), tr("Community", "المجتمع")), when (page) { 2 -> 1; 1 -> 2; else -> 0 }) { page = when (it) { 1 -> 2; 2 -> 1; else -> 0 } }
                 if (page == 2) Text(tr("The clock sits behind the shape. Tap one to open it in the studio and change everything.", "الساعة ورا الشكل. اضغط على أي واحدة تفتحها في الاستوديو وتغيّر فيها كل حاجة."), fontSize = 13.sp, color = Z.sub)
                 // colour filter
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(WallLibrary.families.size) { i ->
-                        val sel = i == fam
-                        Row(Modifier.clip(RoundedCornerShape(50)).background(if (sel) LocalAccent.current.copy(alpha = 0.2f) else Z.surface)
-                            .border(1.dp, if (sel) LocalAccent.current else Z.line, RoundedCornerShape(50))
-                            .clickable { Haptics.tick(ctx); fam = i }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (i > 0) { Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(WallLibrary.familyDots[i])).border(1.dp, Z.tint(0.3f), androidx.compose.foundation.shape.CircleShape)); Spacer(Modifier.width(6.dp)) }
-                            Text(WallLibrary.families[i].let { if (ar) it.second else it.first }, fontSize = 13.sp, color = if (sel) Z.text else Z.sub, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
-                        }
-                    }
-                }
+                SlidingTabs(WallLibrary.families.indices.toList(), fam, { i -> WallLibrary.families[i].let { if (ar) it.second else it.first } }, edge = 0.dp, dot = { i -> if (i > 0) Color(WallLibrary.familyDots[i]) else null }) { fam = it }
                 if (page == 0 && fam == 0) {
                     val dw = remember(hidden) { DailyWall.today(hidden) }
                     var auto by remember { mutableStateOf(DailyWall.auto()) }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l))
+                    Row(Modifier.fillMaxWidth().lit(Rad.l, Z.surface)
                         .clickable { open = WallSrc.Built(dw) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         WallThumb(WallSrc.Built(dw), Modifier.width(54.dp).aspectRatio(270f / 585f))
                         Spacer(Modifier.width(12.dp))
@@ -397,7 +385,7 @@ fun WallLibraryTab(nav: Nav) {
                             Text(dw.name(ar), fontSize = 13.sp, color = Z.sub, maxLines = 1)
                             Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).toggleable(auto, role = androidx.compose.ui.semantics.Role.Switch) { auto = it; DailyWall.setAuto(it); Haptics.tick(ctx)
                                     if (it) { Toast.makeText(ctx, tr("Every morning your wallpaper changes to the day's one", "كل يوم الصبح خلفيتك هتتغير لخلفية اليوم"), Toast.LENGTH_LONG).show(); scope.launch { DailyWall.runIfDue(ctx) } } }, verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.Switch(auto, null, modifier = Modifier.scale(0.8f), colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = LocalAccent.current, checkedThumbColor = Color.White))
+                                ZSwitch(auto); Spacer(Modifier.width(10.dp))
                                 Text(tr("Set it every morning", "حطها كل يوم الصبح"), fontSize = 13.sp, color = Z.text)
                             }
                         }
@@ -463,11 +451,9 @@ fun WallThumb(src: WallSrc, modifier: Modifier, pro: Boolean = false) {
             is WallSrc.Depth -> runCatching { DepthThumbs.get(ctx, src.d) }.getOrNull()
         }
     }
-    Box(modifier.clip(RoundedCornerShape(Rad.l)).then(if (img == null) Modifier.shimmer() else Modifier.background(Z.surface)).border(1.dp, Z.line, RoundedCornerShape(Rad.l))) {
+    Box(modifier.inset(minOf(Rad.l, 24.dp)).then(if (img == null) Modifier.shimmer() else Modifier)) {
         img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (pro) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).clip(RoundedCornerShape(50)).background(Z.pro).padding(horizontal = 7.dp, vertical = 2.dp)) {
-            Text("PRO", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-        }
+        if (pro) ProBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
     }
 }
 
@@ -492,14 +478,7 @@ private fun WallSheet(src: WallSrc, nav: Nav, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally) {
             // preview it as a real screen: lock screen (big clock) or home screen (app icons and a dock)
             var mock by remember { mutableIntStateOf(0) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                listOf(tr("Lock screen", "شاشة القفل"), tr("Home screen", "الرئيسية")).forEachIndexed { i, l ->
-                    val sel = i == mock
-                    Text(l, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) Z.text else Z.sub,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (sel) LocalAccent.current.copy(alpha = 0.2f) else Color.Transparent)
-                            .border(1.dp, if (sel) LocalAccent.current else Z.line, RoundedCornerShape(50)).clickable { mock = i }.padding(horizontal = 14.dp, vertical = 6.dp))
-                }
-            }
+            Segmented(listOf(tr("Lock screen", "شاشة القفل"), tr("Home screen", "الرئيسية")), mock, Modifier.padding(bottom = 12.dp)) { mock = it }
             Box(Modifier.fillMaxHeight(0.5f).aspectRatio(540f / 1170f).clip(RoundedCornerShape(Rad.l)).background(Z.surface2), contentAlignment = Alignment.Center) {
                 if (preview != null) Image(preview, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else androidx.compose.material3.CircularProgressIndicator(color = LocalAccent.current)

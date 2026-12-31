@@ -38,6 +38,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -206,8 +207,8 @@ fun SetPhone(set: WidgetSet, width: Dp, modifier: Modifier = Modifier) {
     val wall by produceState<ImageBitmap?>(null, set.id) { value = withContext(Dispatchers.Default) { WidgetSets.paintSet(set, 360, 780).asImageBitmap() } }
     val cfgs = remember(set.id) { set.items.filter { Catalog.byId(it) != null }.map { set.dress(it) } }
     val radius = width * 0.12f
-    Box(modifier.width(width).aspectRatio(360f / 780f).clip(RoundedCornerShape(radius)).background(Color(0xFF0B0B10))
-        .border(3.dp, Color(0xFF2A2A33), RoundedCornerShape(radius))) {
+    Box(modifier.width(width).aspectRatio(360f / 780f).clip(RoundedCornerShape(radius)).background(Color(0xFF0B0B0C))
+        .border(width * 0.014f, Brush.verticalGradient(listOf(Color(0xFF5A5751), Color(0xFF26251F), Color(0xFF3B3934))), RoundedCornerShape(radius))) {
         wall?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         // flow the widgets into a 4-column grid, row by row
         val cell = (width - width * 0.1f) / 4
@@ -227,30 +228,7 @@ fun SetPhone(set: WidgetSet, width: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** Home row: a strip of sets with their miniature home screens. */
-@Composable
-fun SetsRow(nav: Nav, gutter: Dp) {
-    Column(Modifier.padding(bottom = Sp.s)) {
-        Row(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = Sp.s, bottom = Sp.m), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr("Ready-made sets", "سِتات جاهزة"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Z.text)
-                Text(tr("Wallpaper + matching widgets, in one go", "خلفية وويدجت متناسقين مرة واحدة"), fontSize = 13.sp, color = Z.sub)
-            }
-        }
-        val remoteSets by WidgetSets.remote.collectAsState()
-        LazyRow(contentPadding = PaddingValues(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(remoteSets.filter { it.visible }.sortedBy { it.order } + WidgetSets.builtIn, key = { it.id }) { s ->
-                Column(Modifier.width(150.dp).clip(RoundedCornerShape(Rad.l)).clickable { nav.go(Screen.SetDetail(s.id)) }) {
-                    Box { SetPhone(s, 150.dp)
-                        if (s.pro && !Prefs.isPro) ProBadge(Modifier.align(Alignment.TopEnd).padding(10.dp)) }
-                    Spacer(Modifier.height(8.dp))
-                    Text(s.name(Prefs.isArabicUi), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Z.text, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(s.tag(Prefs.isArabicUi), fontSize = 13.sp, color = Z.sub, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
-                }
-            }
-        }
-    }
-}
+
 
 /** One set: big preview, what's inside, and the apply checklist. */
 @Composable
@@ -276,7 +254,7 @@ fun SetDetailScreen(nav: Nav, id: String) {
     }
     val steps: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = Sp.l)) {
-            Text(set.name(ar), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Z.text)
+            RevealText(set.name(ar), fontSize = 32.sp, lineHeight = 46.sp)
             Text(set.tag(ar), fontSize = 15.sp, color = Z.sub)
             Spacer(Modifier.height(Sp.l))
             if (locked) {
@@ -288,7 +266,7 @@ fun SetDetailScreen(nav: Nav, id: String) {
             Text(tr("Apply in ${set.items.size + 1} taps", "طبّقه في ${set.items.size + 1} ضغطات"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Z.text)
             Text(tr("Android asks once for each widget — tap them in order.", "أندرويد بيسأل مرة لكل ويدجت — اضغطهم بالترتيب."), fontSize = 13.sp, color = Z.sub)
             Spacer(Modifier.height(Sp.m))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l))) {
+            Column(Modifier.fillMaxWidth().lit(Rad.l, Z.surface)) {
                 StepRow(Icons.Rounded.Wallpaper, tr("Set the wallpaper", "حط الخلفية"), tr("Home & lock screen", "الشاشة الرئيسية وشاشة القفل"), wallDone, busy) {
                     busy = true
                     scope.launch {
@@ -344,10 +322,10 @@ fun SetsCard(nav: Nav, modifier: Modifier) {
     val remoteSets by WidgetSets.remote.collectAsState()
     val list = remoteSets.filter { it.visible }.sortedBy { it.order } + WidgetSets.builtIn
     FeatureCard(tr("Ready-made sets", "سِتات جاهزة"), tr("${list.size} sets · wallpaper + widgets", "${list.size} سِتات · خلفية وويدجت"),
-        Color(list.first().accent), modifier, onClick = { nav.go(Screen.Sets) }) {
+        LocalAccent.current, modifier, onClick = { nav.go(Screen.Sets) }) {
         Box(Modifier.fillMaxSize().padding(top = 10.dp), contentAlignment = Alignment.Center) {
             list.take(3).forEachIndexed { i, s ->
-                SetPhone(s, 46.dp, Modifier.offset(x = ((i - 1) * 30).dp, y = (if (i == 1) -2 else 8).dp)
+                SetPhone(s, 62.dp, Modifier.offset(x = ((i - 1) * 42).dp, y = (if (i == 1) 2 else 14).dp)
                     .graphicsLayer { rotationZ = (i - 1) * 9f }.zIndex(if (i == 1) 1f else 0f))
             }
         }
@@ -367,12 +345,12 @@ fun SetsScreen(nav: Nav) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.fillMaxSize(),
             contentPadding = PaddingValues(Sp.l), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             items(list.size, key = { list[it].id }) { i -> val s = list[i]
-                Column(Modifier.clip(RoundedCornerShape(Rad.l)).clickable { nav.go(Screen.SetDetail(s.id)) }) {
+                Column(Modifier.pressScale().clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.go(Screen.SetDetail(s.id)) }) {
                     Box { SetPhone(s, ((pane - 32 - 14 * (cols - 1)) / cols).dp)
                         if (s.pro && !Prefs.isPro && !free) ProBadge(Modifier.align(Alignment.TopEnd).padding(10.dp)) }
                     Spacer(Modifier.height(8.dp))
-                    Text(s.name(Prefs.isArabicUi), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Z.text, modifier = Modifier.padding(horizontal = 4.dp))
-                    Text(s.tag(Prefs.isArabicUi), fontSize = 13.sp, color = Z.sub, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(s.name(Prefs.isArabicUi), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Z.text, modifier = Modifier.padding(horizontal = 6.dp))
+                    Text(s.tag(Prefs.isArabicUi), fontSize = 13.sp, color = Z.sub, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
                 }
             }
             item { Spacer(Modifier.navigationBarsPadding()) }
@@ -389,13 +367,13 @@ fun FreeBanner(until: Long, gutter: Dp) {
     val d = left / 86400; val h = left % 86400 / 3600; val m = left % 3600 / 60; val s = left % 60
     val time = if (d > 0) tr("${d}d ${h}h ${m}m", "$d يوم $h ساعة $m دقيقة") else "%02d:%02d:%02d".format(h, m, s)
     Row(Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 6.dp).clip(RoundedCornerShape(Rad.l))
-        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF3DDC97), Color(0xFF2BB3C0)))).padding(14.dp),
+        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFF1DBB0), Color(0xFFD8B273), Color(0xFFB98B4A)))).sheen().padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.CardGiftcard, null, tint = Color(0xFF06281C), modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
+        Icon(Icons.Rounded.CardGiftcard, null, tint = Color(0xFF231A0B), modifier = Modifier.size(28.dp)); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(tr("Everything is free!", "كل حاجة مجاني!"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF06281C))
+            Text(tr("Everything is free!", "كل حاجة مجاني!"), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF231A0B))
             Text(if (until > 0) tr("Every Pro widget and set, for ", "كل ويدجت وسِتات برو، لمدة ") + time else tr("Every Pro widget and set, for a limited time", "كل ويدجت وسِتات برو، لفترة محدودة"),
-                fontSize = 13.sp, color = Color(0xFF06281C))
+                fontSize = 13.sp, color = Color(0xFF231A0B))
         }
     }
 }

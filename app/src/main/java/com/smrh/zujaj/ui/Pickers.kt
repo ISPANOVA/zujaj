@@ -135,7 +135,7 @@ fun AppsPickerDialog(initial: List<AppRef>, max: Int, onDismiss: () -> Unit, onD
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(0.94f).fillMaxHeight(0.85f).clip(RoundedCornerShape(Rad.xl)).background(Z.surface).padding(16.dp)) {
             Text(tr("Choose apps", "اختار التطبيقات") + "  (${chosen.size}/$max)", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text(tr("Search", "بحث")) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            ZField(q, { q = it }, tr("Search", "بحث"), modifier = Modifier.padding(vertical = 8.dp))
             LazyColumn(Modifier.weight(1f)) {
                 items(apps.filter { q.isBlank() || it.ref.label.contains(q, true) }) { a ->
                     val idx = chosen.indexOfFirst { it.pkg == a.ref.pkg && it.cls == a.ref.cls }
@@ -167,7 +167,7 @@ fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(0.94f).fillMaxHeight(0.8f).clip(RoundedCornerShape(Rad.xl)).background(Z.surface).padding(16.dp)) {
             Text(tr("Choose a city", "اختار مدينة"), style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text(tr("Search", "بحث")) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            ZField(q, { q = it }, tr("Search", "بحث"), modifier = Modifier.padding(vertical = 8.dp))
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(Cities.list.filter { q.isBlank() || it.en.contains(q, true) || it.ar.contains(q) }) { c ->
                     Row(Modifier.fillMaxWidth().clickable { onPick(c.toCity(ar)); onDismiss() }.padding(vertical = 12.dp)) {

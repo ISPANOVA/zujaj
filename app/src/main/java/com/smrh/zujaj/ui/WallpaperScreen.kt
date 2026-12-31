@@ -572,8 +572,7 @@ fun WallpaperScreen(nav: Nav) {
             (androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.slideInVertically(tween(260)) { it / 3 }) togetherWith androidx.compose.animation.fadeOut(tween(150))
         }) { adj ->
             if (adj) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(18.dp)).background(Z.tint(0.08f))
-                    .border(1.dp, Z.tint(0.1f), RoundedCornerShape(18.dp)).clickable { az = 1f; ax = 0f; ay = 0f }, contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).height(54.dp).lit(18.dp, Z.tint(0.08f)).clickable { az = 1f; ax = 0f; ay = 0f }, contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                         Text(tr("Reset", "رجّعها"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
@@ -590,8 +589,7 @@ fun WallpaperScreen(nav: Nav) {
                 }
             } else Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 // tools in one floating glass bar
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Z.tint(0.06f))
-                    .border(1.dp, Z.tint(0.08f), RoundedCornerShape(22.dp)).padding(vertical = 6.dp),
+                Row(Modifier.fillMaxWidth().lit(22.dp, Z.tint(0.06f)).padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly) {
                     WallTool(Icons.Rounded.AutoAwesomeMosaic, tr("Styles", "قوالب")) { showTemplates = true }
                     WallTool(Icons.Rounded.Widgets, tr("Widgets", "ويدجت")) { showSheet = true }
@@ -601,8 +599,7 @@ fun WallpaperScreen(nav: Nav) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(18.dp)).background(Z.tint(0.08f))
-                        .border(1.dp, Z.tint(0.1f), RoundedCornerShape(18.dp))
+                    Box(Modifier.weight(1f).height(52.dp).lit(18.dp, Z.tint(0.08f))
                         .clickable { if (!owned) { pending = "save"; showBuy = true } else doSave() }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Download, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
@@ -838,7 +835,7 @@ private fun WidgetPickerSheet(onAdd: (WallLayer) -> Unit) {
                     val list = WallRender.kinds.filter { it.first != "text" }
                     items(list, span = { (_, a) -> GridItemSpan(if (a < 2f) 1 else 2) }) { (kind, a) ->
                         val bmp by produceState<ImageBitmap?>(null, kind) { value = withContext(Dispatchers.Default) { runCatching { WallRender.layerBitmap(ctx, WallLayer(kind = kind), 460).asImageBitmap() }.getOrNull() } }
-                        Box(Modifier.fillMaxWidth().height(if (a < 2f) 130.dp else 92.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF232634))
+                        Box(Modifier.fillMaxWidth().height(if (a < 2f) 130.dp else 92.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF242427))
                             .clickable { onAdd(WallLayer(kind = kind, w = if (a < 1.5f) 0.55f else 0.8f, cy = 0.3f)) }.padding(12.dp), contentAlignment = Alignment.Center) {
                             bmp?.let { Image(it, null, Modifier.fillMaxSize()) }
                         }
@@ -846,7 +843,7 @@ private fun WidgetPickerSheet(onAdd: (WallLayer) -> Unit) {
                 } else {
                     val list = pack(Flags.visible().filter { it.cat.name == k && it.shape != com.smrh.zujaj.catalog.Shape.LARGE && it.shape != com.smrh.zujaj.catalog.Shape.XL })
                     items(list, span = { GridItemSpan(if (it.shape == com.smrh.zujaj.catalog.Shape.SMALL || it.shape == com.smrh.zujaj.catalog.Shape.TALL) 1 else 2) }) { st ->
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF232634))
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF242427))
                             .clickable { onAdd(WallLayer(kind = "widget", styleId = st.id, w = if (st.shape == com.smrh.zujaj.catalog.Shape.SMALL) 0.45f else 0.9f, cy = 0.35f)) }.padding(10.dp)) {
                             WidgetPreview(st.defaultConfig().copy(bg = false), Modifier.fillMaxWidth(), density = 1.6f)
                         }
@@ -874,7 +871,7 @@ private fun LayerColorSheet(l: WallLayer, onAuto: () -> Unit, onTint: () -> Unit
                 Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(16.dp)).background(Z.tint(0.06f))
                     .clickable { onChange(l.copy(stick = !l.stick)) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Stay above the clock", "يفضل فوق الساعة"), fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Switch(l.stick, { onChange(l.copy(stick = it)) })
+                    Toggle(l.stick, { onChange(l.copy(stick = it)) })
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(16.dp)).background(Z.tint(0.06f))
@@ -883,7 +880,7 @@ private fun LayerColorSheet(l: WallLayer, onAuto: () -> Unit, onTint: () -> Unit
                     Text(tr("Glass background", "خلفية زجاج"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(tr("Frosted glass behind it, like iPhone", "زجاج مطفي وراه زي الآيفون"), color = Z.sub, fontSize = 12.sp)
                 }
-                Switch(l.glass, { onChange(l.copy(glass = it)) })
+                Toggle(l.glass, { onChange(l.copy(glass = it)) })
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(16.dp)).background(Z.tint(0.06f))
                 .clickable { onChange(l.copy(glassFill = !l.glassFill)) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -891,7 +888,7 @@ private fun LayerColorSheet(l: WallLayer, onAuto: () -> Unit, onTint: () -> Unit
                     Text(tr("Glass widget", "الويدجت نفسها زجاج"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(tr("The numbers and shapes become frosted glass", "الأرقام والأشكال نفسها تبقى زجاج شفاف"), color = Z.sub, fontSize = 12.sp)
                 }
-                Switch(l.glassFill, { onChange(l.copy(glassFill = it)) })
+                Toggle(l.glassFill, { onChange(l.copy(glassFill = it)) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Colour", "اللون"), fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
@@ -996,9 +993,12 @@ private fun WallGallery(ver: Int, aspect: Float, draft: WallDesign?, draftPhoto:
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "رجوع")) }
+                TapBox(tr("Back", "رجوع"), onBack, Modifier.offset(x = (-4).dp).pressScale()) {
+                    Box(Modifier.size(40.dp).lit(20.dp, Z.tint(0.06f)), contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = Z.text, modifier = Modifier.size(20.dp)) }
+                }
+                Spacer(Modifier.width(6.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Wallpapers", "الخلفيات"), fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+                    RevealText(tr("Wallpapers", "الخلفيات"), fontSize = 28.sp, lineHeight = 40.sp)
                     Text(tr("Your photos, with a clock that lives in them", "صورك، والساعة جوّاها"), color = Z.sub, fontSize = 13.sp)
                 }
                 if (items.size >= 2) Box(Modifier.size(48.dp).clip(CircleShape).background(Z.tint(0.08f)).clickable(onClick = onAuto), contentAlignment = Alignment.Center) {
@@ -1009,7 +1009,7 @@ private fun WallGallery(ver: Int, aspect: Float, draft: WallDesign?, draftPhoto:
         // create
         item(span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.9f), Color(0xFF7B5CD6), Color(0xFF2B2140))))
+                .background(Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.35f), Color(0xFF3A2C22), Color(0xFF1A1718))))
                 .clickable(onClick = onNew)) {
                 Canvas(Modifier.fillMaxSize()) {
                     val x = size.width * sheen
@@ -1030,8 +1030,7 @@ private fun WallGallery(ver: Int, aspect: Float, draft: WallDesign?, draftPhoto:
         }
         if (draft != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Z.tint(0.06f))
-                    .border(1.dp, Z.tint(0.08f), RoundedCornerShape(22.dp)).clickable(onClick = onDraft).padding(10.dp),
+                Row(Modifier.fillMaxWidth().lit(22.dp, Z.tint(0.06f)).clickable(onClick = onDraft).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.height(74.dp).aspectRatio(aspect).clip(RoundedCornerShape(12.dp)).background(Z.tint(0.06f))) {
                         draftImg?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
@@ -1111,7 +1110,7 @@ private fun ApplyWallDialog(onDismiss: () -> Unit, onApply: (Int, Boolean) -> Un
                         Text(tr("Live clock", "ساعة حيّة"), fontWeight = FontWeight.SemiBold)
                         Text(tr("Keeps the time updating (live wallpaper). Off = a still picture.", "الوقت بيفضل يتحدث (خلفية حيّة). لو مقفول = صورة ثابتة."), color = Z.sub, fontSize = 12.sp)
                     }
-                    Switch(live, { live = it })
+                    Toggle(live, { live = it })
                 }
             }
         },
@@ -1230,8 +1229,7 @@ fun WallBuySheet(onReward: () -> Unit = {}, onDismiss: () -> Unit) {
             if (flags.adsOn && flags.adWallPerDay > 0) {
                 val left = remember(adVer) { com.smrh.zujaj.ads.Ads.left() }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Z.tint(0.06f))
-                    .border(1.dp, Z.tint(0.1f), RoundedCornerShape(18.dp))
+                Row(Modifier.fillMaxWidth().lit(18.dp, Z.tint(0.06f))
                     .clickable(enabled = left > 0) {
                         val a = ctx as? android.app.Activity ?: return@clickable
                         if (!com.smrh.zujaj.ads.Ads.showReward(a) { onDismiss(); onReward() })
@@ -1509,7 +1507,7 @@ private fun StudioSheet(l: WallLayer, design: WallDesign, hasMask: Boolean, onLa
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(com.smrh.zujaj.wall.DepthScenes.moods.size) { i ->
                         val m = com.smrh.zujaj.wall.DepthScenes.moods[i]
-                        Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(14.dp))
+                        Column(Modifier.lit(14.dp, Z.surface)
                             .clickable { onLayer(l.copy(color = m.clock1, color2 = if (l.fill == 0) 0 else m.clock2)) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(Modifier.size(56.dp, 24.dp).clip(RoundedCornerShape(8.dp))) {
                                 Box(Modifier.weight(1f).fillMaxHeight().background(Color(m.clock1))); Box(Modifier.weight(1f).fillMaxHeight().background(Color(m.clock2)))
@@ -1542,8 +1540,7 @@ private fun StudioSheet(l: WallLayer, design: WallDesign, hasMask: Boolean, onLa
                         Text(tr("Depth clock", "الساعة ورا الشكل"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text(tr("Places the clock between the shape and the sky.", "بتحط الساعة بين الشكل والسما."), color = Z.sub, fontSize = 12.sp)
                     }
-                    Switch(l.behind && hasMask, { if (it && !hasMask) onDepth() else if (it) onLayer(l.copy(behind = true)) else onLayer(l.copy(behind = false)) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = accent, checkedThumbColor = Color.White))
+                    Toggle(l.behind && hasMask) { if (it && !hasMask) onDepth() else if (it) onLayer(l.copy(behind = true)) else onLayer(l.copy(behind = false)) }
                 }
                 title(tr("Clock perspective", "منظور الساعة"))
                 chips(listOf(tr("Flat", "مسطح"), tr("Left wall", "حيطة شمال"), tr("Right wall", "حيطة يمين"), tr("Recede up", "لفوق"), tr("Recede down", "لتحت")), l.persp) { onLayer(l.copy(persp = it)) }

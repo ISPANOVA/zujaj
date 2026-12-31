@@ -331,7 +331,7 @@ private fun WidgetsAdmin() {
 @Composable
 private fun Stat(label: String, n: Int, color: Color, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Z.tint(0.05f)).border(1.dp, Z.line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp),
+        modifier.lit(16.dp, Z.tint(0.05f)).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("$n", color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -536,8 +536,7 @@ private fun CodeCard(c: RedeemCode, onCopy: () -> Unit, onActive: (Boolean) -> U
         else -> tr("Active", "شغال") to Color(0xFF3DDC97)
     }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(20.dp))
-            .background(Z.tint(0.05f)).border(1.dp, Z.line, RoundedCornerShape(20.dp)).padding(14.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).lit(20.dp, Z.tint(0.05f)).padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(c.code, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
@@ -920,7 +919,7 @@ private fun GalleryAdmin() {
         if (shown?.isEmpty() == true) item { Text(if (showPublished) tr("Nothing published yet", "مفيش حاجة منشورة") else tr("Nothing to review ✓", "مفيش حاجة تتراجع ✓"), color = Z.sub) }
         items(shown.orEmpty(), key = { it.id }) { g ->
             val cfg = remember(g.code) { ShareDesign.decode(g.code) } ?: return@items
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l)).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().lit(Rad.l, Z.surface).padding(12.dp)) {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.m)).background(Backdrops.brush(1)).padding(12.dp), contentAlignment = Alignment.Center) {
                     WidgetPreview(cfg, Modifier.fillMaxWidth(0.7f), density = 1.6f)
                 }
@@ -1018,7 +1017,7 @@ private fun SetsAdmin() {
         }
         if (err != null) item { Text(tr("Couldn't load: ", "معرفناش نحمّل: ") + err, color = Color(0xFFE5484D), fontSize = 13.sp) }
         items(list.orEmpty().sortedBy { it.order }, key = { it.id }) { st ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rad.l)).background(Z.surface).border(1.dp, Z.line, RoundedCornerShape(Rad.l)).clickable { editing = st }.padding(12.dp),
+            Row(Modifier.fillMaxWidth().lit(Rad.l, Z.surface).clickable { editing = st }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 SetPhone(st, 70.dp)
                 Spacer(Modifier.width(12.dp))

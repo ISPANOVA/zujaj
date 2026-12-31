@@ -250,8 +250,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
         // the action bar is part of the layout (not floating over it), so it never hides a control;
         // on wide screens it sits at the foot of the controls pane, never over the preview
         Column(
-            Modifier.fillMaxWidth().background(Z.bg)
-                .drawBehind { drawLine(Z.tint(0.07f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) }
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Z.bg.copy(alpha = 0.96f), 1f to Z.bg))
                 .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
         ) {
             AdUnlockCard(style.id, locked, unlockVer)
@@ -330,7 +329,7 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
                 fun PreviewPane() {
             // ---------------------------------------------------------------- preview
             Box(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).sharedWidget(style.id).clip(RoundedCornerShape(30.dp))
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).sharedWidget(style.id).inset(Rad.xl)
                     .background(if (stage == 99 && wallBrush != null) wallBrush else Backdrops.brush(stage))
                     .padding(top = 26.dp, bottom = 46.dp, start = when (style.shape) { Shape.SMALL -> 84.dp; Shape.TALL -> 110.dp; else -> 22.dp }, end = when (style.shape) { Shape.SMALL -> 84.dp; Shape.TALL -> 110.dp; else -> 22.dp }),
                 contentAlignment = Alignment.Center,
@@ -736,10 +735,10 @@ fun EditorScreen(nav: Nav, s: Screen.Editor) {
 
 @Composable
 private fun TextInput(label: String, value: String, single: Boolean = true, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = single, maxLines = if (single) 1 else 4,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(label, color = Z.sub, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        ZField(value, onChange, label, singleLine = single)
+    }
 }
 
 private fun pickDateTime(ctx: Context, initial: Long, onPick: (Long) -> Unit) {
