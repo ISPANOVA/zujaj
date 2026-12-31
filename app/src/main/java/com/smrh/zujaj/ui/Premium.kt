@@ -136,7 +136,7 @@ fun GlassStage(modifier: Modifier = Modifier, page: @Composable BoxScope.() -> U
  * enlarged, the way a thick edge does. A thin highlight runs round it, brightest at the top left and bottom right.
  */
 @Composable
-fun Modifier.liquidGlass(radius: Dp, tint: Color = Color(0xFF131315), strength: Float = 0.56f): Modifier {
+fun Modifier.liquidGlass(radius: Dp, tint: Color = Color(0xFF131315), strength: Float = 0.7f): Modifier {
     val b = LocalBehind.current ?: return this.clip(RoundedCornerShape(radius)).background(tint.copy(alpha = 0.97f))
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(radius))
     val frost = rememberGraphicsLayer()
