@@ -570,7 +570,7 @@ fun touch(v: Any?) {}
 // ------------------------------------------------------------------ modern dialog + text field
 /** A soft card dialog that pops in: icon on top, title, a line under it, then the content. */
 @Composable
-fun ZDialog(icon: ImageVector, title: String, sub: String? = null, iconColor: Color = LocalAccent.current, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun ZDialog(icon: ImageVector, title: String, sub: String? = null, iconColor: Color = LocalAccent.current, scroll: Boolean = false, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         var shown by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shown = true }
@@ -578,7 +578,9 @@ fun ZDialog(icon: ImageVector, title: String, sub: String? = null, iconColor: Co
         // a dialog keeps a dialog's proportions on every screen: never wider than 440dp, centred
         Column(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 22.dp).graphicsLayer { scaleX = 0.95f + 0.05f * k; scaleY = 0.95f + 0.05f * k; translationY = (1f - k) * 24.dp.toPx(); alpha = k.coerceIn(0f, 1f) }
-                .lit(Rad.xl, androidx.compose.ui.graphics.lerp(Z.surface, Z.surface2, 0.5f), 0.2f).padding(horizontal = 22.dp, vertical = 26.dp),
+                .lit(Rad.xl, androidx.compose.ui.graphics.lerp(Z.surface, Z.surface2, 0.5f), 0.2f)
+                // long ones scroll, so the last button is always reachable
+                .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 22.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.size(56.dp).lit(18.dp, iconColor.copy(alpha = 0.13f), 0.2f), contentAlignment = Alignment.Center) {
