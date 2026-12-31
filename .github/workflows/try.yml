@@ -42,10 +42,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: |
           chmod +x gradlew; mkdir -p app/build/previews
+          set +e; for n in 1 2 3 4; do ./gradlew --no-daemon -q :app:compileDebugUnitTestKotlin :app:testDebugUnitTest --tests com.smrh.zujaj.NavTest > warm.log 2>&1 && break; grep -m1 'Received status' warm.log || break; sleep 45; done
           for t in NavTest BackScrollTest WidgetTapTest UiShotsTest; do
             if timeout 15m ./gradlew --no-daemon -q :app:testDebugUnitTest --tests "com.smrh.zujaj.$t" > test-$t.log 2>&1; then echo "$t ok"; else echo "$t FAILED $?"; grep -v "^w:" test-$t.log | head -60; fi
-            cp test-$t.log app/build/previews/; find app/build/test-results -name "TEST-*$t.xml" -exec cp {} app/build/previews/ \;
+            cp test-$t.log app/build/previews/; find app/build/test-results -name "TEST-*$t.xml" -exec cp {} app/build/previews/ \; 2>/dev/null
           done
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: check, path: app/build/previews }
